@@ -18,7 +18,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "ruff", specifier = ">=0.17.6" },
-    { name = "ty", specifier = ">=0.0.114" },
+    { name = "ty", specifier = ">=0.0.115" },
 ]
 
 [[package]]
