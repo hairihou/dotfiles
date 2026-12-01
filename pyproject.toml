@@ -10,5 +10,13 @@ dev = ["ruff>=0.17.6", "ty>=1.0.0"]
 select = ["ALL"]
 ignore = ["COM812", "CPY001", "D", "T201"]
 
+[tool.ty.analysis]
+return-type-inference = "always"
+strict-equality-semantics = true
+strict-generic-narrowing = true
+
 [tool.ty.project-manager]
 script = "uv"
+
+[tool.ty.rules]
+all = "error"

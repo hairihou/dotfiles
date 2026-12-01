@@ -5,6 +5,7 @@
 import json
 import sys
 import time
+from typing import Any
 
 BRAILLE = "⠀⡀⣀⣤⣶⣿"
 FULL = len(BRAILLE) - 1
@@ -44,43 +45,45 @@ def gauge(pct: int, color: str) -> str:
     return f"{color}{hi}{lo}{gap}{pct}%{RESET}"
 
 
-try:
-    data = json.load(sys.stdin)
-    model = (
-        (data.get("model", {}).get("display_name") or "unknown").split("(")[0].strip()
+def rate_limit(window: dict[str, Any]) -> tuple[int, int | None]:
+    pct = window.get("used_percentage")
+    reset = window.get("resets_at")
+    return (
+        int(pct) if pct is not None else -1,
+        int(reset) if reset is not None else None,
     )
+
+
+def render(data: dict[str, Any]) -> str:
+    display_name = data.get("model", {}).get("display_name") or "unknown"
+    model = str(display_name).split("(")[0].strip()
     effort = data.get("effort", {}).get("level")
     ctx_size = int(data.get("context_window", {}).get("context_window_size") or 0)
     ctx_pct = int(data.get("context_window", {}).get("used_percentage") or 0)
-    five_hour = data.get("rate_limits", {}).get("five_hour", {})
-    raw_5h = five_hour.get("used_percentage")
-    rate_5h_pct = int(raw_5h) if raw_5h is not None else -1
-    raw_5h_reset = five_hour.get("resets_at")
-    rate_5h_reset = int(raw_5h_reset) if raw_5h_reset is not None else None
-    seven_day = data.get("rate_limits", {}).get("seven_day", {})
-    raw_7d = seven_day.get("used_percentage")
-    rate_7d_pct = int(raw_7d) if raw_7d is not None else -1
-    raw_7d_reset = seven_day.get("resets_at")
-    rate_7d_reset = int(raw_7d_reset) if raw_7d_reset is not None else None
+    rate_limits = data.get("rate_limits", {})
+    rate_5h_pct, rate_5h_reset = rate_limit(rate_limits.get("five_hour", {}))
+    rate_7d_pct, rate_7d_reset = rate_limit(rate_limits.get("seven_day", {}))
+
+    line = model
+    if ctx_size >= LONG_CONTEXT:
+        line += " (1M)"
+    if effort:
+        line += f" - {effort}"
+    line += f"{SEP}context {gauge(ctx_pct, level_color(ctx_pct, 70, 90))}"
+    if rate_5h_pct >= 0:
+        color = pace_color(rate_5h_pct, rate_5h_reset, FIVE_HOURS, 60, 80)
+        line += f"{SEP}5h {gauge(rate_5h_pct, color)}"
+    else:
+        line += f"{SEP}5h --%"
+    if rate_7d_pct >= 0:
+        color = pace_color(rate_7d_pct, rate_7d_reset, SEVEN_DAYS, 50, 70)
+        line += f"{SEP}7d {gauge(rate_7d_pct, color)}"
+    else:
+        line += f"{SEP}7d --%"
+    return line
+
+
+try:
+    print(render(json.load(sys.stdin)))
 except Exception:  # noqa: BLE001
     print("claude")
-    sys.exit()
-
-line = model
-if ctx_size >= LONG_CONTEXT:
-    line += " (1M)"
-if effort:
-    line += f" - {effort}"
-line += f"{SEP}context {gauge(ctx_pct, level_color(ctx_pct, 70, 90))}"
-if rate_5h_pct >= 0:
-    color = pace_color(rate_5h_pct, rate_5h_reset, FIVE_HOURS, 60, 80)
-    line += f"{SEP}5h {gauge(rate_5h_pct, color)}"
-else:
-    line += f"{SEP}5h --%"
-if rate_7d_pct >= 0:
-    color = pace_color(rate_7d_pct, rate_7d_reset, SEVEN_DAYS, 50, 70)
-    line += f"{SEP}7d {gauge(rate_7d_pct, color)}"
-else:
-    line += f"{SEP}7d --%"
-
-print(line)

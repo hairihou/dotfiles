@@ -61,7 +61,8 @@ def changed_line_ranges(target: Path) -> list[LineRange] | None:
 
 
 def file_scoped(match: Match) -> bool:
-    return (match.get("metadata") or {}).get("scope") == "file"
+    scope: object = (match.get("metadata") or {}).get("scope")
+    return scope == "file"
 
 
 def in_scope(match: Match, ranges: list[LineRange]) -> bool:

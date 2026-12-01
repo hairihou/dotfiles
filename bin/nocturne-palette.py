@@ -138,7 +138,7 @@ def to_hex(lightness: float, chroma: float, hue: float) -> str:
 def luminance(hx: str) -> float:
     c = [int(hx[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     c = [
-        x / 12.92 if x <= SRGB_ENCODED_CUTOFF else ((x + 0.055) / 1.055) ** 2.4
+        x / 12.92 if x <= SRGB_ENCODED_CUTOFF else math.pow((x + 0.055) / 1.055, 2.4)
         for x in c
     ]
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
@@ -160,7 +160,11 @@ def max_chroma(lightness: float, hue: float) -> float:
 
 
 def tone(cap: float, target: float, bg: str, *, dark: bool) -> dict[str, str]:
-    """One OKLCH lightness and chroma for all hues, the closest to bg meeting target."""
+    """Pick one OKLCH lightness and chroma for all hues.
+
+    Returns:
+        Hex color per hue family, the closest to bg that meets target contrast.
+    """
 
     def colors(lightness: float) -> dict[str, str]:
         chroma = min(cap, *(max_chroma(lightness, h) for h in HUES.values()))
@@ -223,9 +227,13 @@ def palettes() -> dict[str, dict[str, str]]:
 
 
 def sections(rel: str, text: str) -> list[tuple[str, str]]:
-    """Split a file into (mode, chunk) parts."""
+    """Split a file by theme mode.
+
+    Returns:
+        (mode, chunk) parts of the file text.
+    """
     mode = FILES[rel]
-    if mode:
+    if mode is not None:
         return [(mode, text)]
     if rel.endswith(".json"):
         parts = re.split(
@@ -240,7 +248,7 @@ def sections(rel: str, text: str) -> list[tuple[str, str]]:
 
 
 def unknown(pal: dict[str, dict[str, str]]) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for rel in FILES:
         for mode, chunk in sections(rel, (ROOT / rel).read_text()):
             known = set(pal[mode].values()) | KEEP

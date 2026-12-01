@@ -34,7 +34,9 @@ import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from operator import itemgetter
 from pathlib import Path
+from typing import Any
 lazy from collections.abc import Sequence
 
 IMAGE_TYPES = {
@@ -74,7 +76,7 @@ def isolated_claude(model: str, system_prompt: str) -> list[str]:
     ]
 
 
-def load_concept(spec: str) -> tuple[str, list[dict]]:
+def load_concept(spec: str) -> tuple[str, list[dict[str, Any]]]:
     concept_id, _, paths = spec.partition("=")
     if not concept_id or not paths:
         sys.exit(f"--concept must be ID=PATH[,PATH...]: {spec}")
@@ -82,7 +84,7 @@ def load_concept(spec: str) -> tuple[str, list[dict]]:
     for raw in paths.split(","):
         path = Path(raw).expanduser()
         media_type = IMAGE_TYPES.get(path.suffix.lower())
-        if media_type:
+        if media_type is not None:
             data = base64.b64encode(path.read_bytes()).decode()
             source = {"type": "base64", "media_type": media_type, "data": data}
             blocks.append({"type": "image", "source": source})
@@ -116,7 +118,7 @@ def rater_prompt(question: str, scale: list[str]) -> str:
 
 
 def elicit(
-    args: argparse.Namespace, cwd: str, profile: str, blocks: list[dict]
+    args: argparse.Namespace, cwd: str, profile: str, blocks: list[dict[str, Any]]
 ) -> tuple[str, float]:
     content = [*blocks, {"type": "text", "text": args.question}]
     message = {"type": "user", "message": {"role": "user", "content": content}}
@@ -141,7 +143,10 @@ def elicit(
         if event.get("type") == "result":
             if event.get("is_error"):
                 raise RuntimeError(event.get("result") or "persona call failed")
-            return event["result"].strip(), event.get("total_cost_usd", 0.0)
+            answer: object = event["result"]
+            if not isinstance(answer, str):
+                raise RuntimeError(type(answer).__name__)
+            return answer.strip(), float(event.get("total_cost_usd", 0.0))
     raise RuntimeError(proc.stderr.strip() or "persona call returned no result")
 
 
@@ -165,13 +170,13 @@ def rate(args: argparse.Namespace, cwd: str, answer: str) -> tuple[int, float]:
     if result.get("is_error") or "structured_output" not in result:
         raise RuntimeError(result.get("result") or "rater call failed")
     rating = int(result["structured_output"]["rating"])
-    return rating, result.get("total_cost_usd", 0.0)
+    return rating, float(result.get("total_cost_usd", 0.0))
 
 
 def run(args: argparse.Namespace) -> None:
     personas = [
         json.loads(line)
-        for line in Path(args.personas).read_text().splitlines()
+        for line in Path(args.personas).read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     concepts = dict(load_concept(spec) for spec in args.concept)
@@ -212,7 +217,7 @@ def run(args: argparse.Namespace) -> None:
     cost = 0.0
     counts = {"ok": 0, "failed": 0}
 
-    def work(pair: tuple[dict, str]) -> None:
+    def work(pair: tuple[dict[str, Any], str]) -> None:
         nonlocal cost
         persona, concept_id = pair
         row: dict[str, object] = {"persona": persona["id"], "concept": concept_id}
@@ -221,14 +226,12 @@ def run(args: argparse.Namespace) -> None:
         spent = 0.0
         with tempfile.TemporaryDirectory() as cwd:
             try:
-                answer, elicit_cost = elicit(
+                answer, spent = elicit(
                     args, cwd, persona["profile"], concepts[concept_id]
                 )
-                spent += elicit_cost
                 row["answer"] = answer
-                rating, rate_cost = rate(args, cwd, answer)
+                row["rating"], rate_cost = rate(args, cwd, answer)
                 spent += rate_cost
-                row["rating"] = rating
             except (RuntimeError, json.JSONDecodeError, KeyError) as error:
                 row["error"] = str(error)
         row["cost_usd"] = spent
@@ -356,12 +359,12 @@ def answers(args: argparse.Namespace) -> None:
         and args.concept in {None, row["concept"]}
         and args.split in {None, row.get("split")}
     ]
-    groups: dict[tuple[str, str], list[dict]] = {}
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         groups.setdefault((row["concept"], row.get("split", "")), []).append(row)
     for (concept, split), group in sorted(groups.items()):
         print(f"## {concept}" + (f", split {split}" if split else "") + "\n")
-        for row in sorted(group, key=lambda r: (r["rating"], r["persona"])):
+        for row in sorted(group, key=itemgetter("rating", "persona")):
             print(f"- {row['persona']} ({row['rating']}): {row['answer']}")
         print()
 

@@ -17,6 +17,7 @@ Rows are tab-separated: year, cited_by, openalex_id, title, doi, oa_pdf_url.
 """
 
 import argparse
+import http.client
 import io
 import ipaddress
 import json
@@ -26,7 +27,7 @@ import sys
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
-from typing import IO, TYPE_CHECKING, override
+from typing import IO, TYPE_CHECKING, Any, override
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -59,7 +60,7 @@ class ResponseTooLargeError(ValueError):
 
 def check_public(url: str) -> None:
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
+    if parts.scheme not in {"http", "https"} or parts.hostname is None:
         raise UnsupportedSchemeError(url)
     for *_, addr in socket.getaddrinfo(parts.hostname, parts.port or 443):
         ip = ipaddress.ip_address(addr[0])
@@ -92,13 +93,15 @@ def fetch(url: str) -> tuple[bytes, str, str | None]:
     check_public(url)
     req = urllib.request.Request(url, headers=UA)  # noqa: S310
     with OPENER.open(req, timeout=60) as res:
+        if not isinstance(res, http.client.HTTPResponse):
+            raise TypeError(type(res).__name__)
         body = res.read(MAX_BYTES + 1)
         if len(body) > MAX_BYTES:
             raise ResponseTooLargeError
         return body, res.headers.get_content_type(), res.headers.get_content_charset()
 
 
-def api(path: str, **params: str | int) -> dict:
+def api(path: str, **params: str | int) -> dict[str, Any]:
     body, *_ = fetch(f"{API}{path}?{urllib.parse.urlencode(params)}")
     return json.loads(body)
 
@@ -113,7 +116,7 @@ def clean(value: object) -> str:
     ).strip()
 
 
-def row(work: dict) -> str:
+def row(work: dict[str, Any]) -> str:
     oa = (work.get("best_oa_location") or {}).get("pdf_url")
     wid = (work.get("id") or "").rsplit("/", 1)[-1]
     fields = (
@@ -127,7 +130,7 @@ def row(work: dict) -> str:
     return "\t".join(clean(f) for f in fields)
 
 
-def search_title(title: str) -> list[dict]:
+def search_title(title: str) -> list[dict[str, Any]]:
     words = title.replace(",", " ").replace(":", " ").split()
     if not words:
         return []
@@ -140,7 +143,7 @@ def search_title(title: str) -> list[dict]:
     )["results"]
 
 
-def resolve(key: str) -> dict:
+def resolve(key: str) -> dict[str, Any]:
     wid = key.rstrip("/").rsplit("/", 1)[-1]
     if WORK_ID.fullmatch(wid):
         return api(f"/works/{wid}", select=FIELDS)
@@ -220,7 +223,11 @@ def text(url: str) -> str:
     if ctype == "application/pdf" or body.startswith(b"%PDF"):
         pages = PdfReader(io.BytesIO(body)).pages
         return "\n".join(page.extract_text() or "" for page in pages)
-    if not charset and "html" in ctype and (meta := META_CHARSET.search(body[:4096])):
+    if (
+        charset in {None, ""}
+        and "html" in ctype
+        and (meta := META_CHARSET.search(body[:4096]))
+    ):
         charset = meta.group(1).decode("ascii")
     try:
         decoded = body.decode(charset or "utf-8", errors="replace")
@@ -237,6 +244,44 @@ def text(url: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def find(key: str) -> None:
+    is_id = (
+        WORK_ID.fullmatch(key.rstrip("/").rsplit("/", 1)[-1])
+        or key.startswith("10.")
+        or "doi.org/" in key
+    )
+    hits = [resolve(key)] if is_id else search_title(key)
+    if not hits:
+        print(f"no candidates: {clean(key)} (retry with the DOI or fewer title words)")
+    for work in hits:
+        print(row(work))
+
+
+def citations(cmd: str, key: str, n: int) -> None:
+    wid = (resolve(key).get("id") or "").rsplit("/", 1)[-1]
+    flt = f"cited_by:{wid}" if cmd == "refs" else f"cites:{wid}"
+    res = api(
+        "/works",
+        filter=flt,
+        sort="cited_by_count:desc",
+        **{"per-page": n},
+        select=FIELDS,
+    )
+    total = clean(res["meta"]["count"])
+    print(f"# {cmd} {wid}: top {len(res['results'])} of {total}")
+    for work in res["results"]:
+        print(row(work))
+
+
+def run(cmd: str, key: str, n: int) -> None:
+    if cmd == "text":
+        print(text(key))
+    elif cmd == "find":
+        find(key)
+    else:
+        citations(cmd, key, n)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -250,36 +295,7 @@ def main() -> None:
     key = " ".join(args.key)
 
     try:
-        if args.cmd == "text":
-            print(text(key))
-        elif args.cmd == "find":
-            is_id = (
-                WORK_ID.fullmatch(key.rstrip("/").rsplit("/", 1)[-1])
-                or key.startswith("10.")
-                or "doi.org/" in key
-            )
-            hits = [resolve(key)] if is_id else search_title(key)
-            if not hits:
-                print(
-                    f"no candidates: {clean(key)}"
-                    " (retry with the DOI or fewer title words)"
-                )
-            for work in hits:
-                print(row(work))
-        else:
-            wid = (resolve(key).get("id") or "").rsplit("/", 1)[-1]
-            flt = f"cited_by:{wid}" if args.cmd == "refs" else f"cites:{wid}"
-            res = api(
-                "/works",
-                filter=flt,
-                sort="cited_by_count:desc",
-                **{"per-page": args.n},
-                select=FIELDS,
-            )
-            total = clean(res["meta"]["count"])
-            print(f"# {args.cmd} {wid}: top {len(res['results'])} of {total}")
-            for work in res["results"]:
-                print(row(work))
+        run(args.cmd, key, args.n)
     except (OSError, ValueError, PdfReadError) as e:
         sys.exit(f"error: {e}")
 
