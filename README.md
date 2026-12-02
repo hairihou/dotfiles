@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > This dotfiles repository is designed for macOS only.
 >
-> Install [mise](https://mise.jdx.dev) first with `curl -fsSL https://mise.run | sh`.
+> Install the Xcode Command Line Tools with `xcode-select --install` and [mise](https://mise.jdx.dev) with `curl -fsSL https://mise.run | sh` first.
 
 ## Setup
 
