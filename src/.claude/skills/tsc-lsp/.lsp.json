@@ -1,7 +1,6 @@
 {
   "tsc": {
-    "command": "tsc",
-    "args": ["--lsp", "--stdio"],
+    "command": "tsc-lsp",
     "extensionToLanguage": {
       ".ts": "typescript",
       ".tsx": "typescriptreact",

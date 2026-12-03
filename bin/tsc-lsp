@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$(tsc --version)" in
+  'Version 7.'*) exec tsc --lsp --stdio ;;
+  *) exec typescript-language-server --stdio ;;
+esac
