@@ -11,7 +11,7 @@ Rank concept candidates and surface objections with LLM personas: each persona a
 
 Target: $ARGUMENTS. If empty, the concept files and target users named in the conversation.
 
-Script: `${CLAUDE_SKILL_DIR}/scripts/panel.py` (`run`, `report`; `--help` for usage). Run it as is: its shebang starts `uv run --script`, and a plain `python3` cannot parse it. Work in the directory the user names, else the scratchpad directory.
+Script: `${CLAUDE_SKILL_DIR}/scripts/panel.py` (`run`, `report`, `answers`; `--help` for usage). Run it as is: its shebang starts `uv run --script`, and a plain `python3` cannot parse it. Work in the directory the user names, else the scratchpad directory.
 
 ## What the Result Can and Cannot Claim
 
