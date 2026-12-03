@@ -58,10 +58,10 @@ self_update.auto = true
 tool_update.global_auto = true
 
 [tools]
-age = "1.3.2"
+age = "1.4.0"
 antigravity-cli = "latest"
 ast-grep = "0.51.3"
-aube = "2.11.1"
+aube = "2.11.2"
 carapace = "latest"
 claude = "latest"
 fnox = "1.50.0"
@@ -87,5 +87,5 @@ shellcheck = "0.11.0"
 swiftlint = "0.65.1"
 tmux = "3.8"
 tree-sitter = "0.27.2"
-uv = "0.13.10"
+uv = "0.13.12"
 zoxide = "latest"
