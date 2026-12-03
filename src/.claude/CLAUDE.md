@@ -27,6 +27,9 @@
 ## Code Style
 
 - Comments: only for hidden constraints (undocumented API quirk, required call ordering, external bug workaround), stating the constraint once, in the code's identifiers, directly above the code it constrains; design rationale goes in PR / commit / design doc, specified behavior in tests
+  - Also kept: license headers, doc comments on public API
+  - Unsure whether a comment qualifies: delete it
+  - Surprising behavior in own code: rename, extract, or type until the code shows it; never explain it in a comment. A comment leaves the surprise in place for every caller who does not read it
   - Workaround: cite upstream evidence (URL, or observed behavior with version); fix or file own-code defects instead. An unverified constraint comment makes a defect look intentional
   - Referenced issue / PR / doc: full URL, never a bare issue number
 - Lint / type-check findings: never suppress (disable comment, ignore entry) without user approval. A suppressed finding passes CI while the defect stays
