@@ -36,7 +36,7 @@ Confirm the subagent will load the revision under test (symlinks applied). Spawn
 
 A run that did not load the doc is invalid, not failed: fix the trigger surface (Step 1) and re-dispatch.
 
-When the doc is new, also run a baseline before the first fix: the same tuning scenarios, 3 runs each, with the doc absent, graded against the same checklists. Without it, a full pass rate cannot be told apart from what the model does unaided. To hide the doc, move it out of every path it loads from and dispatch from a new `claude -p` process; subagents of the current session keep the skill listing it started with after the file is gone (observed in Claude Code 2.1.311). Restore the doc before the runs that test it, and confirm with a probe that baseline runs do not list it.
+When the doc is new, also run a baseline before the first fix: the same tuning scenarios, 3 runs each, with the doc absent, graded against the same checklists. Without it, a full pass rate cannot be told apart from what the model does unaided. To hide the doc, move it out of every path it loads from. Restore the doc before the runs that test it, and confirm with a probe that baseline runs do not list it and tested runs do.
 
 ### 4. Scoring
 
