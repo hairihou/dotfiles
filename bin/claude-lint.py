@@ -75,7 +75,8 @@ def in_scope(match: Match, ranges: list[LineRange]) -> bool:
 
 def apply_fixes(
     ast_grep: str, target: Path, ranges: list[LineRange]
-) -> list[LineRange]:
+) -> tuple[list[LineRange], list[str]]:
+    applied: list[str] = []
     for _ in range(MAX_FIX_PASSES):
         matches, _ = scan(ast_grep, target)
         if matches is None:
@@ -103,9 +104,20 @@ def apply_fixes(
                 + content[offsets["end"] :]
             )
             floor = offsets["start"]
+            applied.append(m["ruleId"])
         target.write_bytes(content)
         ranges = changed_line_ranges(target) or []
-    return ranges
+    return ranges, applied
+
+
+def fix_notice(fixed: list[str]) -> str:
+    if not fixed:
+        return ""
+    rules = ", ".join(sorted(set(fixed)))
+    return (
+        f"ast-grep auto-fixed this file after your edit ({rules}); "
+        "re-read it before editing it again.\n\n"
+    )
 
 
 def format_matches(matches: list[Match]) -> str:
@@ -134,7 +146,7 @@ def read_target() -> Path | None:
     return target if target.is_file() else None
 
 
-def report(matches: list[Match], ranges: list[LineRange] | None) -> None:
+def report(matches: list[Match], ranges: list[LineRange] | None, notice: str) -> None:
     if ranges is not None:
         matches = [m for m in matches if in_scope(m, ranges)]
 
@@ -145,12 +157,14 @@ def report(matches: list[Match], ranges: list[LineRange] | None) -> None:
     ]
     warnings = [m for m in matches if m not in errors]
     if errors:
-        reason = "ast-grep errors:\n\n" + format_matches(errors)
+        reason = notice + "ast-grep errors:\n\n" + format_matches(errors)
         if warnings:
             reason += "\n\nast-grep warnings (advisory):\n\n" + format_matches(warnings)
         print(json.dumps({"decision": "block", "reason": reason}))
-    elif warnings:
-        context = "ast-grep warnings (advisory):\n\n" + format_matches(warnings)
+    elif warnings or notice:
+        context = notice
+        if warnings:
+            context += "ast-grep warnings (advisory):\n\n" + format_matches(warnings)
         print(
             json.dumps(
                 {
@@ -170,19 +184,24 @@ def main() -> None:
         return
 
     ranges = changed_line_ranges(target)
+    fixed: list[str] = []
     if ranges is not None:
-        ranges = apply_fixes(ast_grep, target, ranges)
+        ranges, fixed = apply_fixes(ast_grep, target, ranges)
+    notice = fix_notice(fixed)
 
     matches, raw = scan(ast_grep, target)
     if matches is None:
         if raw:
             print(
                 json.dumps(
-                    {"decision": "block", "reason": f"ast-grep failed:\n\n{raw}"}
+                    {
+                        "decision": "block",
+                        "reason": f"{notice}ast-grep failed:\n\n{raw}",
+                    }
                 )
             )
         return
-    report(matches, ranges)
+    report(matches, ranges, notice)
 
 
 main()
