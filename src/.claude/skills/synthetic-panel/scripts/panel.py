@@ -11,15 +11,17 @@ free text; a separate rater call maps that text to a 5-point scale.
 Usage:
     panel.py run --personas P.jsonl --concept ID=PATH[,PATH...] ... --question Q
                  --scale L1 L2 L3 L4 L5 --language LANG --out DIR
-                 [--model M] [--jobs N] [--dry-run]
+                 [--model M] [--effort LEVEL] [--jobs N] [--dry-run]
     panel.py report DIR
     panel.py answers DIR [--concept ID] [--split VALUE]
 
 personas.jsonl rows: {"id": "...", "profile": "<who this person is, in LANG>"},
 plus an optional "split" value that `report` breaks paired differences down by.
 DIR/responses.jsonl rows: {"persona", "concept", ["split"], "answer",
-"rating" | "error", "cost_usd"}; DIR/run.json holds the question, scale,
-language, and model.
+"rating" | "error", "cost_usd", "usage", "models"}, where "usage" sums tokens
+by billing class over both calls and "models" lists the model IDs that served
+them; DIR/run.json holds the question, scale, language, model, and effort (when
+given).
 Concept paths ending in .png/.jpg/.jpeg/.gif/.webp are sent as images, others as
 text. Rerunning `run` with the same --out skips pairs that already succeeded.
 """
@@ -34,6 +36,7 @@ import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from operator import itemgetter
 from pathlib import Path
 from typing import Any
@@ -55,9 +58,44 @@ RATING_SCHEMA = {
     "required": ["rating"],
 }
 BOOTSTRAP_ROUNDS = 2000
+USAGE_KEYS = (
+    "input_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+    "output_tokens",
+)
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
-def isolated_claude(model: str, system_prompt: str) -> list[str]:
+class CallError(RuntimeError):
+    def __init__(self, role: str, problem: str) -> None:
+        super().__init__(f"{role} call {problem}")
+
+
+class EmptyAnswerError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("persona call returned an empty answer")
+
+
+@dataclass
+class Spend:
+    cost_usd: float = 0.0
+    usage: dict[str, int] = field(default_factory=lambda: dict.fromkeys(USAGE_KEYS, 0))
+    models: set[str] = field(default_factory=set)
+
+    def add(self, result: dict[str, Any], role: str) -> None:
+        self.cost_usd += float(result.get("total_cost_usd", 0.0))
+        usage = result.get("usage") or {}
+        for key in USAGE_KEYS:
+            self.usage[key] += int(usage.get(key, 0))
+        self.models.update(result.get("modelUsage") or {})
+        if result.get("is_error"):
+            raise RuntimeError(result.get("result") or f"{role} call failed")
+        if result.get("stop_reason") == "refusal":
+            raise CallError(role, "refused")
+
+
+def isolated_claude(args: argparse.Namespace, system_prompt: str) -> list[str]:
     # The user's `language` setting overrides a language stated in --system-prompt
     # (observed in Claude Code 2.1.332), so user settings are excluded entirely.
     return [
@@ -70,7 +108,8 @@ def isolated_claude(model: str, system_prompt: str) -> list[str]:
         "--tools",
         "",
         "--model",
-        model,
+        args.model,
+        *(["--effort", args.effort] if args.effort else []),
         "--system-prompt",
         system_prompt,
     ]
@@ -118,12 +157,16 @@ def rater_prompt(question: str, scale: list[str]) -> str:
 
 
 def elicit(
-    args: argparse.Namespace, cwd: str, profile: str, blocks: list[dict[str, Any]]
-) -> tuple[str, float]:
+    args: argparse.Namespace,
+    cwd: str,
+    profile: str,
+    blocks: list[dict[str, Any]],
+    spend: Spend,
+) -> str:
     content = [*blocks, {"type": "text", "text": args.question}]
     message = {"type": "user", "message": {"role": "user", "content": content}}
     command = [
-        *isolated_claude(args.model, persona_prompt(profile, args.language)),
+        *isolated_claude(args, persona_prompt(profile, args.language)),
         "--input-format",
         "stream-json",
         "--output-format",
@@ -141,18 +184,19 @@ def elicit(
     for line in reversed(proc.stdout.splitlines()):
         event = json.loads(line)
         if event.get("type") == "result":
-            if event.get("is_error"):
-                raise RuntimeError(event.get("result") or "persona call failed")
+            spend.add(event, "persona")
             answer: object = event["result"]
             if not isinstance(answer, str):
                 raise RuntimeError(type(answer).__name__)
-            return answer.strip(), float(event.get("total_cost_usd", 0.0))
+            if not answer.strip():
+                raise EmptyAnswerError
+            return answer.strip()
     raise RuntimeError(proc.stderr.strip() or "persona call returned no result")
 
 
-def rate(args: argparse.Namespace, cwd: str, answer: str) -> tuple[int, float]:
+def rate(args: argparse.Namespace, cwd: str, answer: str, spend: Spend) -> int:
     command = [
-        *isolated_claude(args.model, rater_prompt(args.question, args.scale)),
+        *isolated_claude(args, rater_prompt(args.question, args.scale)),
         "--output-format",
         "json",
         "--json-schema",
@@ -167,10 +211,10 @@ def rate(args: argparse.Namespace, cwd: str, answer: str) -> tuple[int, float]:
     except json.JSONDecodeError as error:
         message = proc.stderr.strip() or "rater call returned no JSON"
         raise RuntimeError(message) from error
-    if result.get("is_error") or "structured_output" not in result:
+    spend.add(result, "rater")
+    if "structured_output" not in result:
         raise RuntimeError(result.get("result") or "rater call failed")
-    rating = int(result["structured_output"]["rating"])
-    return rating, float(result.get("total_cost_usd", 0.0))
+    return int(result["structured_output"]["rating"])
 
 
 def run(args: argparse.Namespace) -> None:
@@ -207,9 +251,13 @@ def run(args: argparse.Namespace) -> None:
         "language": args.language,
         "model": args.model,
     }
+    if args.effort:
+        meta["effort"] = args.effort
     run_file = out / "run.json"
     if run_file.exists() and json.loads(run_file.read_text()) != meta:
-        sys.exit(f"{run_file} has a different question, scale, language, or model")
+        sys.exit(
+            f"{run_file} has a different question, scale, language, model, or effort"
+        )
     if args.dry_run or not pairs:
         return
     run_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2))
@@ -223,22 +271,23 @@ def run(args: argparse.Namespace) -> None:
         row: dict[str, object] = {"persona": persona["id"], "concept": concept_id}
         if "split" in persona:
             row["split"] = persona["split"]
-        spent = 0.0
+        spend = Spend()
         with tempfile.TemporaryDirectory() as cwd:
             try:
-                answer, spent = elicit(
-                    args, cwd, persona["profile"], concepts[concept_id]
+                answer = elicit(
+                    args, cwd, persona["profile"], concepts[concept_id], spend
                 )
                 row["answer"] = answer
-                row["rating"], rate_cost = rate(args, cwd, answer)
-                spent += rate_cost
+                row["rating"] = rate(args, cwd, answer, spend)
             except (RuntimeError, json.JSONDecodeError, KeyError) as error:
                 row["error"] = str(error)
-        row["cost_usd"] = spent
+        row["cost_usd"] = spend.cost_usd
+        row["usage"] = spend.usage
+        row["models"] = sorted(spend.models)
         with lock:
             with responses.open("a") as file:
                 file.write(json.dumps(row, ensure_ascii=False) + "\n")
-            cost += spent
+            cost += spend.cost_usd
             counts["ok" if "rating" in row else "failed"] += 1
             print(
                 f"\r{counts['ok']} ok, {counts['failed']} failed, ${cost:.2f}",
@@ -264,6 +313,27 @@ def interval(means: list[float]) -> str:
     return f"{low:.2f} to {high:.2f}"
 
 
+def print_header(meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    served = sorted({model for row in rows for model in row.get("models", [])})
+    model = meta["model"] + (f" ({', '.join(served)})" if served else "")
+    if "effort" in meta:
+        model += f", effort {meta['effort']}"
+    print(f"Question: {meta['question']}")
+    print(f"Model: {model} (synthetic panel, not human data)")
+    if len(served) > 1:
+        print("Warning: answers came from more than one model; rerun into a new DIR")
+    spent = sum(row.get("cost_usd", 0.0) for row in rows)
+    tokens = {
+        key: sum(row.get("usage", {}).get(key, 0) for row in rows) for key in USAGE_KEYS
+    }
+    print(
+        f"Cost: ${spent:.2f} over {len(rows)} attempts "
+        f"(${spent / len(rows):.4f} per attempt); tokens: "
+        + ", ".join(f"{key} {value}" for key, value in tokens.items())
+        + "\n"
+    )
+
+
 def report(args: argparse.Namespace) -> None:
     out = Path(args.dir)
     meta = json.loads((out / "run.json").read_text())
@@ -280,8 +350,7 @@ def report(args: argparse.Namespace) -> None:
         if persona not in ratings.get(concept, {}):
             failed[concept] = failed.get(concept, 0) + 1
     rng = random.Random(0)  # noqa: S311
-    print(f"Question: {meta['question']}")
-    print(f"Model: {meta['model']} (synthetic panel, not human data)\n")
+    print_header(meta, rows)
     points = range(1, SCALE_POINTS + 1)
     print(
         "| concept | n | failed | mean | 95% CI | "
@@ -389,6 +458,11 @@ def main() -> None:
         "--model",
         default="sonnet",
         help="claude model alias or ID (default: %(default)s)",
+    )
+    run_parser.add_argument(
+        "--effort",
+        choices=EFFORT_LEVELS,
+        help="passed to claude --effort (default: the CLI's own default)",
     )
     run_parser.add_argument("--jobs", type=int, default=8)
     run_parser.add_argument("--dry-run", action="store_true")
