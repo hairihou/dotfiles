@@ -196,7 +196,9 @@ def main() -> None:
                 json.dumps(
                     {
                         "decision": "block",
-                        "reason": f"{notice}ast-grep failed:\n\n{raw}",
+                        "reason": f"{notice}ast-grep could not scan this file, so it "
+                        "was not linted; your edit is saved and needs no change. "
+                        f"ast-grep output:\n\n{raw}",
                     }
                 )
             )
