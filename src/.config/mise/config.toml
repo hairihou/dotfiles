@@ -53,13 +53,12 @@ name = "ss"
 
 [settings]
 github.use_git_credentials = true
-minimum_release_age_excludes = ["antigravity-cli", "claude"]
+minimum_release_age_excludes = ["claude"]
 self_update.auto = true
 tool_update.global_auto = true
 
 [tools]
 age = "1.4.0"
-antigravity-cli = "latest"
 ast-grep = "0.51.3"
 aube = "2.11.2"
 carapace = "latest"
