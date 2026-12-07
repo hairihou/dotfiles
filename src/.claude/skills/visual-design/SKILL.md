@@ -47,6 +47,10 @@ A number set large stays when the number is itself the value the reader came to 
 
 Assistive technology may still need what the removal test took off the screen. An icon-only control keeps its accessible name. Check this after the removal test, not in place of it.
 
+## Checking the Rendered Surface
+
+Grouping and emphasis are judged on what the reader sees, and source code does not show where gaps collapse or groups wrap into each other. When a browser or screenshot tool is available, render the surface at the widest and narrowest widths it is meant to work at and look for groups that run together or split apart, and emphasis that lands on something other than the intended item. When it cannot be rendered, because no tool exists or its use is refused, say in the reply that the layout was not viewed.
+
 ## Reviewing Instead of Writing
 
 Run the removal test against the diff, or against the whole surface when there is no diff. For each piece of text that fails it, report what in the layout already carries its meaning, or the layout change that would. Do the same for each border, divider, and filled container against the separator order, and for each enlarged, colored, or decorated element against Emphasis.
