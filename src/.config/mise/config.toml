@@ -12,6 +12,7 @@
 "brew-cask:google-chrome@canary" = { env = "work" }
 "brew-cask:microsoft-edge" = { env = "work" }
 "brew-cask:rancher" = { env = "work" }
+"brew-cask:rex-app" = { env = "work" }
 "brew-cask:zoom" = { env = "work" }
 
 [bootstrap.macos.defaults.NSGlobalDomain]
