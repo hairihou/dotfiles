@@ -12,6 +12,7 @@ FULL = len(BRAILLE) - 1
 GREEN, YELLOW, RED = "\033[32m", "\033[33m", "\033[31m"
 RESET = "\033[0m"
 SEP = " | "
+GAP = "  "
 FIVE_HOURS = 5 * 3600
 SEVEN_DAYS = 7 * 86400
 LONG_CONTEXT = 1_000_000
@@ -40,9 +41,8 @@ def gauge(pct: int, color: str) -> str:
     if level >= FULL:
         hi, lo = BRAILLE[FULL], BRAILLE[level - FULL]
     else:
-        hi, lo = BRAILLE[level], BRAILLE[0]
-    gap = "" if lo == BRAILLE[0] else " "
-    return f"{color}{hi}{lo}{gap}{pct}%{RESET}"
+        hi, lo = BRAILLE[level], ""
+    return f"{color}{hi}{lo} {pct}%{RESET}"
 
 
 def rate_limit(window: dict[str, Any]) -> tuple[int, int | None]:
@@ -68,18 +68,18 @@ def render(data: dict[str, Any]) -> str:
     if ctx_size >= LONG_CONTEXT:
         line += " (1M)"
     if effort:
-        line += f" - {effort}"
-    line += f"{SEP}context {gauge(ctx_pct, level_color(ctx_pct, 70, 90))}"
+        line += f" {effort}"
+    line += f"{SEP}ctx {gauge(ctx_pct, level_color(ctx_pct, 70, 90))}"
     if rate_5h_pct >= 0:
         color = pace_color(rate_5h_pct, rate_5h_reset, FIVE_HOURS, 60, 80)
-        line += f"{SEP}5h {gauge(rate_5h_pct, color)}"
+        line += f"{GAP}5h {gauge(rate_5h_pct, color)}"
     else:
-        line += f"{SEP}5h --%"
+        line += f"{GAP}5h --%"
     if rate_7d_pct >= 0:
         color = pace_color(rate_7d_pct, rate_7d_reset, SEVEN_DAYS, 50, 70)
-        line += f"{SEP}7d {gauge(rate_7d_pct, color)}"
+        line += f"{GAP}7d {gauge(rate_7d_pct, color)}"
     else:
-        line += f"{SEP}7d --%"
+        line += f"{GAP}7d --%"
     return line
 
 
