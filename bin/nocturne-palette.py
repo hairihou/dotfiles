@@ -9,12 +9,12 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "src/.config"
+ROOT = Path(__file__).resolve().parent.parent
 FILES = {
-    "rex/themes/nocturne": "dark",
-    "rex/themes/nocturne-light": "light",
-    "nvim/lua/config/colorscheme.lua": None,
-    "zed/themes/nocturne.json": None,
+    "public/rex/nocturne": "dark",
+    "public/rex/nocturne-light": "light",
+    "src/.config/nvim/lua/config/colorscheme.lua": None,
+    "src/.config/zed/themes/nocturne.json": None,
 }
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 KEEP = {"#000000"}
