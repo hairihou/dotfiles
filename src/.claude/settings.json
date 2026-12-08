@@ -30,7 +30,9 @@
           {
             "type": "command",
             "command": "claude-notify.py",
-            "args": ["ask-user-question"]
+            "args": [
+              "ask-user-question"
+            ]
           }
         ]
       },
@@ -52,7 +54,9 @@
           {
             "type": "command",
             "command": "claude-notify.py",
-            "args": ["permission-request"]
+            "args": [
+              "permission-request"
+            ]
           }
         ]
       }
@@ -76,7 +80,9 @@
           {
             "type": "command",
             "command": "claude-notify.py",
-            "args": ["stop"]
+            "args": [
+              "stop"
+            ]
           }
         ]
       }
@@ -88,7 +94,9 @@
           {
             "type": "command",
             "command": "claude-notify.py",
-            "args": ["stop-failure"]
+            "args": [
+              "stop-failure"
+            ]
           }
         ]
       }
