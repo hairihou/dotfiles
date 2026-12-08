@@ -9,7 +9,7 @@ from typing import Any
 
 BRAILLE = "⠀⡀⣀⣤⣶⣿"
 FULL = len(BRAILLE) - 1
-GREEN, YELLOW, RED = "\033[32m", "\033[33m", "\033[31m"
+BLUE, YELLOW, RED = "\033[34m", "\033[33m", "\033[31m"
 RESET = "\033[0m"
 SEP = " | "
 GAP = "  "
@@ -23,7 +23,7 @@ def level_color(value: float, warning: float, critical: float) -> str:
         return RED
     if value >= warning:
         return YELLOW
-    return GREEN
+    return BLUE
 
 
 def pace_color(
@@ -42,7 +42,8 @@ def gauge(pct: int, color: str) -> str:
         hi, lo = BRAILLE[FULL], BRAILLE[level - FULL]
     else:
         hi, lo = BRAILLE[level], ""
-    return f"{color}{hi}{lo} {pct}%{RESET}"
+    value = f"{pct}%" if color == BLUE else f"{color}{pct}%{RESET}"
+    return f"{color}{hi}{lo}{RESET} {value}"
 
 
 def rate_limit(window: dict[str, Any]) -> tuple[int, int | None]:
