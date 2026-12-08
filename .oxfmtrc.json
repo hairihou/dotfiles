@@ -1,7 +1,9 @@
 {
   "$schema": "https://unpkg.com/oxfmt/configuration_schema.json",
   "associations": [{ "files": ["src/.config/zed/*.json"], "language": "jsonc" }],
-  "ignorePatterns": ["src/.config/nvim/lazy-lock.json"],
-  "overrides": [{ "files": ["src/.claude/settings.json"], "options": { "printWidth": 1 } }],
+  "overrides": [
+    { "files": ["src/.claude/settings.json"], "options": { "printWidth": 1 } },
+    { "files": ["src/.config/nvim/lazy-lock.json"], "options": { "printWidth": 200 } }
+  ],
   "singleQuote": true
 }
