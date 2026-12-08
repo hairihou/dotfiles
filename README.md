@@ -35,6 +35,12 @@ Available globally after setup:
 mise -E owner bootstrap --only packages --save-env    # or -E work
 ```
 
+Once Rex is installed, install its terminfo entry (`xterm-rex`) and the ssh guard that keeps the name from hosts lacking it, once per machine:
+
+```sh
+rex terminfo setup
+```
+
 ### Syncing
 
 Re-apply after editing `src/` (or re-run `install.sh`):
