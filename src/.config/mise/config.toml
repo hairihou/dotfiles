@@ -45,6 +45,11 @@ AppleFnUsageType = 0
 [bootstrap.macos.defaults."com.apple.screencapture"]
 name = "ss"
 
+[bootstrap.macos.defaults."com.superlogical.rex"]
+"Workspace.terminalFontName" = "UDEV Gothic 35NF"
+"Workspace.terminalFontPointSize" = 12.0
+"Workspace.terminalOptionKeyBehavior" = "actsAsAlt"
+
 [dotfiles]
 "~/.claude" = { source = "~/dotfiles/src/.claude", mode = "symlink-each" }
 "~/.config" = { source = "~/dotfiles/src/.config", mode = "symlink-each" }
