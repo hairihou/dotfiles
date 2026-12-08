@@ -1,0 +1,6 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // mise installs the binary, so OpenCode must not replace it.
+  "update": "disable",
+  "formatter": true,
+}
