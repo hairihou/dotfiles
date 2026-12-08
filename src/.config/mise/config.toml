@@ -46,6 +46,10 @@ AppleFnUsageType = 0
 name = "ss"
 
 [bootstrap.macos.defaults."com.superlogical.rex"]
+"Workspace.showsActivePaneBorder" = true
+"Workspace.activePaneBorderColor" = "blue"
+"Workspace.inactivePaneContentOpacity" = 1.0
+"Workspace.inactivePaneSurfaceOpacity" = 1.0
 "Workspace.terminalFontName" = "UDEV Gothic 35NF"
 "Workspace.terminalFontPointSize" = 12.0
 "Workspace.terminalOptionKeyBehavior" = "actsAsAlt"
