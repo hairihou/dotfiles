@@ -11,10 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "src/.config"
 FILES = {
-    "ghostty/themes/nocturne": "dark",
-    "ghostty/themes/nocturne-light": "light",
-    "tmux/themes/nocturne.conf": "dark",
-    "tmux/themes/nocturne-light.conf": "light",
+    "rex/themes/nocturne": "dark",
+    "rex/themes/nocturne-light": "light",
     "nvim/lua/config/colorscheme.lua": None,
     "zed/themes/nocturne.json": None,
 }

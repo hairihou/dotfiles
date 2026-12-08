@@ -95,11 +95,6 @@ fzf-history() {
 zle -N fzf-history
 bindkey '^r' fzf-history
 
-tmux-path() {
-  tmux set-environment -g PATH "$PATH"
-  exec zsh
-}
-
 eval "$(~/.local/bin/mise activate zsh)"
 eval "$(fnox activate zsh)"
 eval "$(zoxide init zsh)"
