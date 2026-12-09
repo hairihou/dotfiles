@@ -1,8 +1,8 @@
-rex.mode("resize", { exclusive = true })
-rex.bind("alt+r", "client.mode.enter", { name = "resize" })
+rex.mode("pane", { exclusive = true })
+rex.bind("alt+r", "client.mode.enter", { name = "pane" })
 
 for _, direction in ipairs({ "left", "down", "up", "right" }) do
-  rex.bind("resize/" .. direction, "pane.resize", { direction = direction })
-  rex.bind("resize/shift+" .. direction, "pane.resize", { direction = direction, amount = 15 })
+  rex.bind("pane/" .. direction, "pane.resize", { direction = direction })
+  rex.bind("pane/shift+" .. direction, "pane.resize", { direction = direction, amount = 15 })
 end
-rex.bind("resize/=", "pane.balance")
+rex.bind("pane/=", "pane.balance")
