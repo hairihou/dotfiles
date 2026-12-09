@@ -41,3 +41,4 @@
 - Issue / Commit: `<type>(<scope>): <description>`, Conventional Commits types
 - Issue: `--assignee @me` only when the issue will be worked on immediately
 - Branch: `[#<number>_]<type>/<description>` (e.g., `#42_feat/add-login`)
+- PR: one per independently verifiable change, not one per issue. Stack a change that builds on an unmerged PR with gh-stack, and merge the stack bottom-up. A large PR stalls review, and a plain branch cut from an unmerged one conflicts once its parent is squash-merged
