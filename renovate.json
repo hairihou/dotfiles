@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>hairihou/renovate-config", "group:allNonMajor"],
+  "extends": ["local>hairihou/renovate-config"],
   "assignees": ["hairihou"],
   "assignAutomerge": true,
   "automerge": true,
@@ -8,5 +8,22 @@
   "major": {
     "automerge": false
   },
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github-actions non-major"
+    },
+    {
+      "matchManagers": ["mise"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "mise non-major"
+    },
+    {
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "pep621 non-major"
+    }
+  ],
   "schedule": ["before 8:00", "after 12:00"]
 }
