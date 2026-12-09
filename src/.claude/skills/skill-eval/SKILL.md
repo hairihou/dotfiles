@@ -1,6 +1,6 @@
 ---
 name: skill-eval
-description: Evaluate and tune an LLM-facing instruction doc (a skill, subagent prompt, or CLAUDE.md/rule addition) by having a fresh subagent execute it blind against frozen scenarios and iterating fixes until improvements plateau. Use right after authoring or substantially revising such a doc, or when a skill misbehaved and instruction-side ambiguity is suspected rather than model failure. Not for typo-level wording changes or personal-taste polish.
+description: Evaluate and tune an LLM-facing instruction doc (a skill, subagent prompt, or CLAUDE.md/rule addition) by having a fresh subagent execute it blind against frozen scenarios and iterating fixes until improvements plateau. Use right after authoring or substantially revising such a doc, before removing or loosening rules in one, or when a skill misbehaved and instruction-side ambiguity is suspected rather than model failure. Not for typo-level wording changes or personal-taste polish.
 ---
 
 # Skill Eval
@@ -38,12 +38,15 @@ A run that did not load the doc is invalid, not failed: fix the trigger surface 
 
 When the doc is new, also run a baseline before the first fix: the same tuning scenarios, 3 runs each, with the doc absent, graded against the same checklists. Without it, a full pass rate cannot be told apart from what the model does unaided. To hide the doc, move it out of every path it loads from. Restore the doc before the runs that test it, and confirm with a probe that baseline runs do not list it and tested runs do.
 
+When removing or loosening rules, the baseline is the doc before the change instead, and each removed rule's behavior needs a `[critical]` checklist item; without one, a regression goes unscored. Keep the change when no scenario's pass rate drops; a lower cost is then its gain.
+
 ### 4. Scoring
 
-Dispatch one fresh grader per iteration with the frozen checklists and executor reports only; you wrote the fixes, so you cannot judge partial versus full. Record per scenario:
+Dispatch one fresh grader per iteration with the frozen checklists and executor reports only; you wrote the fixes, so you cannot judge partial versus full. Record per scenario, taking cost yourself from each dispatch result since the grader never sees it:
 
 - Pass rate: runs with every `[critical]` item satisfied / runs.
 - Accuracy: mean of satisfied / total (full = 1.0, partial = 0.5, miss = 0).
+- Cost: mean subagent tokens per run, from the usage each dispatch result reports.
 - Unclear points, deduplicated with their run count, each as `Issue / Cause / General Fix Rule`.
 
 ### 5. Minimum Fix
@@ -60,6 +63,6 @@ Dispatch and grade the holdout 3 times. A failure means the fixes overfit the tu
 
 ## Final Report
 
-- Per-iteration pass rate and accuracy per scenario, plus the holdout's and the baseline's.
+- Per-iteration pass rate, accuracy, and cost per scenario, plus the holdout's and the baseline's.
 - Invalid runs and the trigger-surface fixes they caused.
 - Fix rules resolved, and residual limitations, including unclear points left at the iteration cap.
