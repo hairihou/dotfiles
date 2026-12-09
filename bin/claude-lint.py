@@ -140,10 +140,62 @@ def read_target() -> Path | None:
         except ValueError:
             return None
     file_path = (payload.get("tool_input") or {}).get("file_path", "")
-    if not file_path.endswith(EXTENSION_SUFFIXES):
+    if not file_path:
         return None
     target = Path(file_path)
     return target if target.is_file() else None
+
+
+def is_actions_file(target: Path) -> bool:
+    if target.suffix not in (".yml", ".yaml"):
+        return False
+    parent = target.parent
+    return (
+        target.stem == "action"
+        or (parent.name == "workflows" and parent.parent.name == ".github")
+        or (target.stem == "dependabot" and parent.name == ".github")
+    )
+
+
+def post_tool_use_context(context: str) -> str:
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": context,
+            }
+        }
+    )
+
+
+def lint_actions(jactionlint: str, target: Path) -> None:
+    git = ("git", "-C", str(target.parent))
+    has_commit = run(*git, "rev-parse", "--verify", "-q", "HEAD").returncode == 0
+    since = ("--changed-since", "HEAD") if has_commit else ()
+    result = run(jactionlint, *since, "--", str(target))
+    output = "\n".join(s for s in (result.stdout.strip(), result.stderr.strip()) if s)
+    match result.returncode:
+        case 0 if output:
+            print(
+                post_tool_use_context(
+                    "jactionlint output (advisory; report it in the final "
+                    f"reply):\n\n{output}"
+                )
+            )
+        case 0:
+            pass
+        case 1:
+            reason = (
+                "jactionlint found errors; fix them and report any warnings in "
+                f"the final reply:\n\n{output}"
+            )
+            print(json.dumps({"decision": "block", "reason": reason}))
+        case _:
+            reason = (
+                "jactionlint could not lint this file; your edit is saved and "
+                f"needs no change. jactionlint output:\n\n{output}"
+            )
+            print(json.dumps({"decision": "block", "reason": reason}))
 
 
 def report(matches: list[Match], ranges: list[LineRange] | None, notice: str) -> None:
@@ -165,22 +217,24 @@ def report(matches: list[Match], ranges: list[LineRange] | None, notice: str) ->
         context = notice
         if warnings:
             context += "ast-grep warnings (advisory):\n\n" + format_matches(warnings)
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PostToolUse",
-                        "additionalContext": context,
-                    }
-                }
-            )
-        )
+        print(post_tool_use_context(context))
 
 
 def main() -> None:
     target = read_target()
+    if target is None:
+        return
+    if is_actions_file(target):
+        jactionlint = shutil.which("jactionlint")
+        if jactionlint is not None:
+            lint_actions(jactionlint, target)
+        return
     ast_grep = shutil.which("ast-grep")
-    if target is None or ast_grep is None or not SGCONFIG.is_file():
+    if (
+        target.suffix not in EXTENSION_SUFFIXES
+        or ast_grep is None
+        or not SGCONFIG.is_file()
+    ):
         return
 
     ranges = changed_line_ranges(target)
