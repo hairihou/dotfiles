@@ -51,7 +51,6 @@ name = "ss"
 "Workspace.inactivePaneSurfaceOpacity" = 1.0
 "Workspace.tabBarEdge" = "bottom"
 "Workspace.terminalFontName" = "UDEV Gothic 35NF"
-"Workspace.terminalFontPointSize" = 12.0
 "Workspace.terminalOptionKeyBehavior" = "actsAsAlt"
 
 [dotfiles]
