@@ -25,38 +25,12 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "claude-notify.py",
-            "args": [
-              "ask-user-question"
-            ]
-          }
-        ]
-      },
-      {
         "matcher": "Write",
         "hooks": [
           {
             "type": "command",
             "command": "claude-strict-filename.py",
             "args": []
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "claude-notify.py",
-            "args": [
-              "permission-request"
-            ]
           }
         ]
       }
@@ -69,34 +43,6 @@
             "type": "command",
             "command": "claude-lint.py",
             "args": []
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "claude-notify.py",
-            "args": [
-              "stop"
-            ]
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "claude-notify.py",
-            "args": [
-              "stop-failure"
-            ]
           }
         ]
       }
