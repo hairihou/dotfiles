@@ -41,6 +41,8 @@ Follow `.gitmessage` / `CONTRIBUTING.md` when the repo has one, else Conventiona
 
 Collect every issue number from both sources: the branch prefix `#<number>_...`, and `closes #N` / `fixes #N` / `refs #N` (case-insensitive) in commit bodies ahead of `Compare ref`. Write one `closes #N` line per distinct issue, the branch prefix's first. With none found, omit the line.
 
+When `<branch>` is in a stack (`gh stack view --json` exits 0), only the top branch's PR gets `closes #N`; every lower layer gets `refs #N` instead. Each layer merges into `Default branch`, so a `closes` on a lower layer closes the issue before the rest lands. A layer that stops being the top because one was added above it has its `closes #N` rewritten to `refs #N`.
+
 ## Body
 
 Never write the description, not even a draft. The author writes it before marking ready; an agent-written one hands the reviewer a restated diff instead of the author's context.
@@ -58,7 +60,7 @@ closes #<number>
 ## Steps
 
 1. Push by name: `git push -u origin <branch>`. `gh pr create` only prompts for this (fails without a TTY) and `gh pr edit` never checks, so unpushed commits would be missing from the PR
-2. Open PR exists (`gh pr view <branch> --json body`) -> `gh pr edit <branch> --title ...`. Pass `--body` only to prepend an issue link the body lacks, keeping the author's text unchanged
+2. Open PR exists (`gh pr view <branch> --json body`) -> `gh pr edit <branch> --title ...`. Pass `--body` only to prepend an issue link the body lacks or to rewrite a lower stack layer's `closes` to `refs`, keeping the author's text unchanged
 3. Otherwise -> `gh pr create --draft --title ... --body ... --base <base> --head <branch> --assignee @me`. Always draft; the author marks ready for review
    - `<base>`: `$ARGUMENTS` when `git rev-parse --verify -q "$ARGUMENTS"` or `git rev-parse --verify -q "origin/$ARGUMENTS"` succeeds, else `Default branch`. Never an `origin/`-prefixed ref, since `--base` takes a branch name
    - `--head <branch>`: always explicit. Left out, `gh pr create` infers head from the session's working directory
