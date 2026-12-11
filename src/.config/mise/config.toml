@@ -46,7 +46,8 @@ name = "ss"
 
 [bootstrap.macos.defaults."com.superlogical.rex"]
 "Workspace.showsActivePaneBorder" = true
-"Workspace.activePaneBorderColor" = "blue"
+"Workspace.activePaneBorderColor" = "magenta"
+"Workspace.activePaneBorderOpacity" = 0.8
 "Workspace.inactivePaneContentOpacity" = 1.0
 "Workspace.inactivePaneSurfaceOpacity" = 1.0
 "Workspace.tabBarEdge" = "bottom"
