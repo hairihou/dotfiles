@@ -41,6 +41,12 @@ Once Rex is installed, install its terminfo entry (`xterm-rex`) and the ssh guar
 rex terminfo setup
 ```
 
+Then install Rex's agent skill, once per machine. Its Claude Code hook is already committed in `src/.claude/settings.json`, so only the skill directories (`~/.claude/skills/rex`, `~/.agents/skills/rex`) and the Codex hook are created; approve the Codex hook with `/hooks` in Codex:
+
+```sh
+rex skill setup
+```
+
 ### Syncing
 
 Re-apply after editing `src/` (or re-run `install.sh`):
