@@ -75,8 +75,18 @@ rex.action({
   end,
 })
 
+rex.action({
+  name = "pane_send_prefix",
+  title = "Send Prefix to Pane",
+  run = function(ctx)
+    rex.call("client.perform", { client_id = ctx.client_id, action = "client.mode.exit" })
+    return rex.block.call("com.superlogical.terminal", "write", { block_id = ctx.block_id, data = "\2" })
+  end,
+})
+
 rex.mode("pane", { exclusive = true })
 rex.bind("ctrl+b", "client.mode.enter", { name = "pane" })
+rex.bind("pane/ctrl+b", "pane_send_prefix")
 
 rex.bind("pane/space", "pane_rotate")
 rex.bind("pane/shift+[", "pane_swap", { offset = -1 })
