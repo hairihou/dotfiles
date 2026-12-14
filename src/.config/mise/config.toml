@@ -69,7 +69,7 @@ tool_update.global_auto = true
 
 [tools]
 age = "1.4.0"
-ast-grep = "0.51.3"
+ast-grep = "0.51.4"
 aube = "2.11.3"
 carapace = "latest"
 claude = "latest"
@@ -86,7 +86,7 @@ node = "26.15.0"
 "npm:@angular/cli" = "22.3.1"
 "npm:@angular/language-server" = "22.3.3"
 "npm:@ionic/cli" = "7.2.1"
-"npm:@playwright/cli" = "0.1.25"
+"npm:@playwright/cli" = "0.1.26"
 "npm:agent-browser" = "0.45.0"
 "npm:oxfmt" = "0.82.0"
 "npm:typescript" = "7.0.2"
