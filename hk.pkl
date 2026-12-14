@@ -2,7 +2,6 @@ amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
 
 steps {
-  ["oxfmt"] = Builtins.oxfmt
   ["ruff_format"] = (Builtins.ruff_format) { prefix = List("uv", "run", "--no-sync") }
 }
 

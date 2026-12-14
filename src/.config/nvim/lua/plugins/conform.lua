@@ -1,4 +1,8 @@
-local web = { "oxfmt" }
+local function web(bufnr)
+  local find_local_oxfmt = require("conform.util").find_executable({ "node_modules/.bin/oxfmt" }, nil)
+  local dirname = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+  return find_local_oxfmt(nil, { dirname = dirname }) and { "oxfmt" } or {}
+end
 return {
   "stevearc/conform.nvim",
   cmd = { "ConformInfo" },
