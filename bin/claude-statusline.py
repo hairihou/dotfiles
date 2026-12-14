@@ -46,13 +46,22 @@ def gauge(pct: int, color: str) -> str:
     return f"{color}{hi}{lo}{RESET} {value}"
 
 
-def rate_limit(window: dict[str, Any]) -> tuple[int, int | None]:
+def rate_limit(
+    label: str,
+    window: dict[str, Any] | None,
+    span: int,
+    warning: int,
+    critical: int,
+) -> str:
+    if window is None:
+        return ""
     pct = window.get("used_percentage")
+    if pct is None:
+        return f"{GAP}{label} --%"
     reset = window.get("resets_at")
-    return (
-        int(pct) if pct is not None else -1,
-        int(reset) if reset is not None else None,
-    )
+    resets_at = int(reset) if reset is not None else None
+    color = pace_color(int(pct), resets_at, span, warning, critical)
+    return f"{GAP}{label} {gauge(int(pct), color)}"
 
 
 def render(data: dict[str, Any]) -> str:
@@ -61,9 +70,7 @@ def render(data: dict[str, Any]) -> str:
     effort = data.get("effort", {}).get("level")
     ctx_size = int(data.get("context_window", {}).get("context_window_size") or 0)
     ctx_pct = int(data.get("context_window", {}).get("used_percentage") or 0)
-    rate_limits = data.get("rate_limits", {})
-    rate_5h_pct, rate_5h_reset = rate_limit(rate_limits.get("five_hour", {}))
-    rate_7d_pct, rate_7d_reset = rate_limit(rate_limits.get("seven_day", {}))
+    rate_limits = data.get("rate_limits")
 
     line = model
     if ctx_size >= LONG_CONTEXT:
@@ -71,16 +78,10 @@ def render(data: dict[str, Any]) -> str:
     if effort:
         line += f" {effort}"
     line += f"{SEP}ctx {gauge(ctx_pct, level_color(ctx_pct, 70, 90))}"
-    if rate_5h_pct >= 0:
-        color = pace_color(rate_5h_pct, rate_5h_reset, FIVE_HOURS, 60, 80)
-        line += f"{GAP}5h {gauge(rate_5h_pct, color)}"
-    else:
-        line += f"{GAP}5h --%"
-    if rate_7d_pct >= 0:
-        color = pace_color(rate_7d_pct, rate_7d_reset, SEVEN_DAYS, 50, 70)
-        line += f"{GAP}7d {gauge(rate_7d_pct, color)}"
-    else:
-        line += f"{GAP}7d --%"
+    if rate_limits is None:
+        return f"{line}{GAP}5h --%{GAP}7d --%"
+    line += rate_limit("5h", rate_limits.get("five_hour"), FIVE_HOURS, 60, 80)
+    line += rate_limit("7d", rate_limits.get("seven_day"), SEVEN_DAYS, 50, 70)
     return line
 
 
