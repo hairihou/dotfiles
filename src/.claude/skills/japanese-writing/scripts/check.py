@@ -1,6 +1,10 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
+# dependencies = [
+#     "sudachidict-core>=20261015",
+#     "sudachipy>=0.7.0",
+# ]
 # ///
 """Flag mechanical notation issues in Japanese prose (Markdown or plain text).
 
@@ -18,8 +22,12 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sudachipy import Dictionary
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from sudachipy import Morpheme
 
 JOYO = frozenset(
     Path(__file__).resolve().with_name("joyo.txt").read_text(encoding="utf-8").strip()
@@ -32,6 +40,11 @@ URL = re.compile(r"https?://\S+")
 ISSUE_REF = re.compile(r"#\d+ (?=\S)")
 SENTENCE_END = r"[。\uff01\uff1f」\uff09)]"
 NUMERAL = r"[0-9\uff10-\uff19一二三四五六七八九十百千万]"
+TOKENIZER = Dictionary().tokenizer()
+PREDICATE = frozenset({"動詞", "形容詞", "助動詞"})
+PHRASE_BOUNDARY = frozenset("、。\uff08\uff09「」")
+HEADING = re.compile(r"^#{1,6}\s+")
+CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
 HINTS = {
     "ending": "文末を「だ」「である」で結ばず、述語を動詞に言い換える"
     " (原因は設定だ -> 原因は設定にある、確認が必要だ -> 確認が要る)",
@@ -52,8 +65,11 @@ HINTS = {
     "静かに失敗する -> 気づかないうちに失敗する、ビルドが壊れる -> ビルドが失敗する、"
     "黙って上書きする -> 知らせずに上書きする、評価軸 -> 評価の基準、"
     "v2版 -> v2、macOS版 -> macOS向け)",
-    "nominal": "動詞の連用形を名詞に使わず、動詞の文にするか定着した漢語にする"
-    " (資産での確かめ -> 資産との照合、結果の調べ -> 結果を調べる)",
+    "heading": "見出しを名詞句にし、読点と章の番号を外す"
+    " (テストのない処理と、〜が見つかった -> PRのCIで見つかったテストの抜け、"
+    "01 -> 外す)",
+    "comma": "述語を含まない「〜を」「〜が」の直後の読点を消す"
+    " (分岐を、どのテストも -> 分岐をどのテストも)",
     "abbrev": "略さずに書く (repo -> リポジトリ)",
     "non-joyo": "仮名で書く (揃える -> そろえる)。固有名詞と引用した原文の語は変えない",
 }
@@ -76,14 +92,6 @@ RULES = [
             r"|(?<!修正)(?<!最新)(?<!語)版"
         ),
     ),
-    (
-        "nominal",
-        re.compile(
-            rf"(?:(?<=の)|(?<![{JA}]))"
-            r"(確かめ|調べ|比べ|試し|直し|決め|改め|探し|集め|数え|伝え|並べ|選び|整え)"
-            rf"(?:(?![{JA}])|(?=[がをでの]|[はも](?![さしすせ])))"
-        ),
-    ),
     ("abbrev", re.compile(r"(?<![A-Za-z])[Rr]epos?(?![A-Za-z])")),
 ]
 
@@ -102,6 +110,40 @@ def lines_to_check(text: str) -> Iterator[tuple[int, str, str]]:
         yield number, line, masked
 
 
+def heading_findings(masked: str) -> Iterator[int]:
+    marker = HEADING.match(masked)
+    if not marker:
+        return
+    title = masked[marker.end() :].rstrip()
+    content = [
+        m for m in TOKENIZER.tokenize(title) if m.part_of_speech()[0] != "補助記号"
+    ]
+    if (
+        CHAPTER_NUMBER.match(title)
+        or "、" in title
+        or (content and content[-1].part_of_speech()[0] in PREDICATE)
+    ):
+        yield 0
+
+
+def comma_findings(masked: str) -> Iterator[int]:
+    phrase: list[Morpheme] = []
+    for morpheme in TOKENIZER.tokenize(masked):
+        surface = morpheme.surface()
+        if surface == "、" and len(phrase) > 1:
+            last = phrase[-1].part_of_speech()
+            if (
+                last[1] == "格助詞"
+                and phrase[-1].surface() in {"を", "が"}
+                and all(m.part_of_speech()[0] not in PREDICATE for m in phrase)
+            ):
+                yield phrase[0].begin()
+        if surface in PHRASE_BOUNDARY or surface.isspace():
+            phrase = []
+        else:
+            phrase.append(morpheme)
+
+
 def check(path: str, text: str) -> set[str]:
     fired: set[str] = set()
     for number, line, masked in lines_to_check(text):
@@ -110,6 +152,8 @@ def check(path: str, text: str) -> set[str]:
             for rule, pattern in RULES
             for m in pattern.finditer(masked)
         ]
+        found += [(col, "heading") for col in heading_findings(masked)]
+        found += [(col, "comma") for col in comma_findings(masked)]
         found += [
             (m.start(), "non-joyo")
             for m in KANJI.finditer(masked)
