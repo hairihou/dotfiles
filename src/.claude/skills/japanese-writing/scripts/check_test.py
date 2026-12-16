@@ -1,0 +1,111 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = [
+#     "sudachidict-core>=20261015",
+#     "sudachipy>=0.7.0",
+# ]
+# ///
+"""Check the word rules in check.py against their cases and SKILL.md.
+
+Usage:
+    check_test.py
+
+Prints each case whose result differs from the expectation and exits 1 when
+any differs.
+"""
+
+import runpy
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent
+CHECK = runpy.run_path(str(SCRIPTS / "check.py"))
+SKILL = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+
+CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kanji-noun": (
+        (
+            "コントラスト比の床を決める。",
+            "評価軸をそろえる。",
+            "API面を整理する。",
+            "v2版を出す。",
+            "macOS版を配る。",
+        ),
+        (
+            "X軸と縦軸と横軸を描く。",
+            "車軸と地軸と枢軸。",
+            "一面、仮面、画面、海面、顔面、局面、曲面、工面、字面。",
+            "書面、図面、水面、正面、赤面、前面、全面、帳面、直面。",
+            "地面、断面、対面、当面、盤面、反面、背面、表面、譜面。",
+            "文面、平面、方面、覆面、真面目、紙面、誌面、額面、路面、洗面、場面。",
+            "面会、面積、面接、面談、面倒、面白い、面目。",
+            "修正版と最新版と日本語版。",
+            "側面、両面印刷、多面的、面する。",
+            "初版と新版。",
+        ),
+    ),
+    "calque-noun": (
+        (
+            "道具をそろえる。",
+            "仕事を並べる。",
+            "部品を組む。",
+            "正本を決める。",
+            "APIを配線する。",
+            "DBの時計を使う。",
+            "手元の時計で測る。",
+        ),
+        (
+            "腕時計を着ける。",
+            "時計回りに回す。",
+            "掛け時計と道具箱と仕事量。",
+        ),
+    ),
+    "metaphor": (
+        (
+            "読者に届く文にする。",
+            "通知が届く。",
+            "設定が効く。",
+            "静かに失敗する。",
+            "ビルドが壊れる。",
+            "黙って上書きする。",
+            "通知を届ける。",
+            "設定が効かない。",
+        ),
+        (
+            "届出と届け出を出す。",
+            "効果と効率を測る。",
+            "届け先と効き目。",
+        ),
+    ),
+}
+
+
+def main() -> None:
+    failed = False
+    for rule, word_rule in CHECK["WORD_RULES"].items():
+        if word_rule.row not in SKILL:
+            print(f"{rule}: row not in SKILL.md: {word_rule.row}")
+            failed = True
+        flagged = CASES.get(rule, ((), ()))[0]
+        examples = {
+            example for text in flagged for *_, example in CHECK["findings"](text)
+        }
+        for word in word_rule.words:
+            if word.example not in examples:
+                print(f"{rule}: no flagged case: {word.example}")
+                failed = True
+    for rule, (flagged, passed) in CASES.items():
+        for text, expected in [(t, True) for t in flagged] + [
+            (t, False) for t in passed
+        ]:
+            fired = any(found == rule for _, _, found, _ in CHECK["findings"](text))
+            if fired != expected:
+                verb = "missed" if expected else "flagged"
+                print(f"{rule}: {verb}: {text}")
+                failed = True
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

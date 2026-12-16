@@ -20,7 +20,7 @@ Fenced code blocks, inline code, and URLs are skipped.
 import re
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from sudachipy import Dictionary
 
@@ -45,6 +45,20 @@ PREDICATE = frozenset({"動詞", "形容詞", "助動詞"})
 PHRASE_BOUNDARY = frozenset("、。\uff08\uff09「」")
 HEADING = re.compile(r"^#{1,6}\s+")
 CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
+
+
+class Word(NamedTuple):
+    lemmas: frozenset[str]
+    example: str
+    skip_after: re.Pattern[str] | None = None
+
+
+class WordRule(NamedTuple):
+    hint: str
+    row: str
+    words: tuple[Word, ...]
+
+
 HINTS = {
     "ending": "文末を「だ」「である」で結ばず、述語を動詞に言い換える"
     " (原因は設定だ -> 原因は設定にある、確認が必要だ -> 確認が要る)",
@@ -57,14 +71,6 @@ HINTS = {
     "bold-label": "太字とラベルを外し、ラベルの意味を説明の文に入れる"
     " (- **応答の遅さ**: ピーク時は3秒かかる -> ピーク時は応答に3秒かかる)",
     "dash": "文を分け、文どうしの関係を接続詞か語順で示す",
-    "word": "比喩や大づかみな語を、指している物事の名前か数値に直す"
-    " (道具 -> ツール、仕事 -> 処理、部品 -> 要素、床 -> 3:1以上、"
-    "正本 -> 〜を正とする、API面 -> API、配線する -> 接続する、"
-    "読者に届く -> 読者に伝わる、通知が届く -> 通知が来る、"
-    "設定が効く -> 設定が適用される、"
-    "静かに失敗する -> 気づかないうちに失敗する、ビルドが壊れる -> ビルドが失敗する、"
-    "黙って上書きする -> 知らせずに上書きする、評価軸 -> 評価の基準、"
-    "v2版 -> v2、macOS版 -> macOS向け)",
     "heading": "見出しを名詞句にし、読点と章の番号を外す"
     " (テストのない処理と、〜が見つかった -> PRのCIで見つかったテストの抜け、"
     "01 -> 外す)",
@@ -83,17 +89,58 @@ RULES = [
     ),
     ("bold-label", re.compile(r"^\s*(?:[-*+]|\d+\.)\s+\*\*[^*]+\*\*\s*[:\uff1a]")),
     ("dash", re.compile(r"[\u2014\u2015]")),
-    (
-        "word",
-        re.compile(
-            r"道具|仕事|部品|床|正本|配線|届(?!け?出)|効(?=[いかきくけこ])|静かに|壊れ|黙っ|(?<![A-Za-z縦横車地枢])軸"
-            r"|(?<![一仮画海顔局曲工字書図水正赤前全帳直地断対当盤反背表譜文平方覆真紙誌額路洗場])"
-            r"面(?![会積接談倒白目])"
-            r"|(?<!修正)(?<!最新)(?<!語)版"
-        ),
-    ),
     ("abbrev", re.compile(r"(?<![A-Za-z])[Rr]epos?(?![A-Za-z])")),
 ]
+WORD_RULES: dict[str, WordRule] = {
+    "kanji-noun": WordRule(
+        hint="英語の用語に当てた1字の名詞を、その分野の呼び名か数値に直す",
+        row="英語の用語を漢字に直訳する",
+        words=(
+            Word(frozenset({"床"}), "床 -> 3:1以上"),
+            Word(
+                frozenset({"軸"}),
+                "評価軸 -> 評価の基準",
+                skip_after=re.compile(r"[A-Za-z]"),
+            ),
+            Word(frozenset({"面"}), "API面 -> API"),
+            Word(
+                frozenset({"版"}),
+                "v2版 -> v2、macOS版 -> macOS向け",
+                skip_after=re.compile(r"修正|最新|.*語"),
+            ),
+        ),
+    ),
+    "calque-noun": WordRule(
+        hint="分野に定着した呼び名がある概念を日常語で呼んだ名詞を、その呼び名に直す",
+        row="分野に定着した言葉がある概念を、日常語で言い換える",
+        words=(
+            Word(frozenset({"道具"}), "道具 -> ツール"),
+            Word(frozenset({"仕事"}), "仕事 -> 処理"),
+            Word(frozenset({"部品"}), "部品 -> 要素"),
+            Word(frozenset({"正本"}), "正本 -> 〜を正とする"),
+            Word(frozenset({"配線"}), "配線する -> 接続する"),
+            Word(
+                frozenset({"時計"}),
+                "DBの時計 -> DBの現在時刻 (now())、"
+                "手元の時計 -> テストを動かすマシンの現在時刻",
+            ),
+        ),
+    ),
+    "metaphor": WordRule(
+        hint="比喩の動詞や副詞を、何がどうなるかを表す語に直す",
+        row="比喩をそのまま使う",
+        words=(
+            Word(
+                frozenset({"届く", "届ける"}),
+                "読者に届く -> 読者に伝わる、通知が届く -> 通知が来る",
+            ),
+            Word(frozenset({"効く"}), "設定が効く -> 設定が適用される"),
+            Word(frozenset({"静か"}), "静かに失敗する -> 気づかないうちに失敗する"),
+            Word(frozenset({"壊れる"}), "ビルドが壊れる -> ビルドが失敗する"),
+            Word(frozenset({"黙る"}), "黙って上書きする -> 知らせずに上書きする"),
+        ),
+    ),
+}
 
 
 def lines_to_check(text: str) -> Iterator[tuple[int, str, str]]:
@@ -144,25 +191,50 @@ def comma_findings(masked: str) -> Iterator[int]:
             phrase.append(morpheme)
 
 
-def check(path: str, text: str) -> set[str]:
-    fired: set[str] = set()
-    for number, line, masked in lines_to_check(text):
-        found = [
-            (m.start(), rule)
+def word_findings(masked: str) -> Iterator[tuple[int, str, str]]:
+    previous = ""
+    for morpheme in TOKENIZER.tokenize(masked):
+        lemma = morpheme.dictionary_form()
+        for rule, word_rule in WORD_RULES.items():
+            for word in word_rule.words:
+                if lemma in word.lemmas and not (
+                    word.skip_after and word.skip_after.fullmatch(previous)
+                ):
+                    yield morpheme.begin(), rule, word.example
+        previous = morpheme.surface()
+
+
+def findings(text: str) -> list[tuple[int, int, str, str]]:
+    found: list[tuple[int, int, str, str]] = []
+    for number, _, masked in lines_to_check(text):
+        found += [
+            (number, m.start(), rule, "")
             for rule, pattern in RULES
             for m in pattern.finditer(masked)
         ]
-        found += [(col, "heading") for col in heading_findings(masked)]
-        found += [(col, "comma") for col in comma_findings(masked)]
         found += [
-            (m.start(), "non-joyo")
+            (number, col, rule, example) for col, rule, example in word_findings(masked)
+        ]
+        found += [(number, col, "heading", "") for col in heading_findings(masked)]
+        found += [(number, col, "comma", "") for col in comma_findings(masked)]
+        found += [
+            (number, m.start(), "non-joyo", "")
             for m in KANJI.finditer(masked)
             if m.group() not in JOYO
         ]
-        for col, rule in sorted(found):
-            excerpt = line[max(col - 10, 0) : col + 10].strip()
-            print(f"{path}:{number}:{col + 1}: {rule}: {excerpt}")
-            fired.add(rule)
+    return sorted(found)
+
+
+def check(path: str, text: str) -> dict[str, list[str]]:
+    lines = text.splitlines()
+    fired: dict[str, list[str]] = {}
+    for number, col, rule, example in findings(text):
+        line = lines[number - 1]
+        excerpt = line[max(col - 10, 0) : col + 10].strip()
+        print(f"{path}:{number}:{col + 1}: {rule}: {excerpt}")
+        examples = fired.setdefault(rule, [])
+        if example and example not in examples:
+            examples.append(example)
     return fired
 
 
@@ -170,13 +242,22 @@ def main() -> None:
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
-    fired: set[str] = set()
+    fired: dict[str, list[str]] = {}
     for arg in args:
         text = sys.stdin.read() if arg == "-" else Path(arg).read_text(encoding="utf-8")
-        fired |= check("<stdin>" if arg == "-" else arg, text)
+        for rule, examples in check("<stdin>" if arg == "-" else arg, text).items():
+            merged = fired.setdefault(rule, [])
+            merged += [e for e in examples if e not in merged]
     for rule, hint in HINTS.items():
         if rule in fired:
             print(f"fix {rule}: {hint}")
+    for rule, word_rule in WORD_RULES.items():
+        if rule in fired:
+            print(
+                f"fix {rule}: {word_rule.hint}"
+                f" (Use the Reader's Wordsの表「{word_rule.row}」の型)。"
+                f"例: {'、'.join(fired[rule])}"
+            )
     sys.exit(1 if fired else 0)
 
 
