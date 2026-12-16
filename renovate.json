@@ -11,18 +11,19 @@
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
-      "groupName": "github-actions non-major"
+      "groupName": "github-actions"
     },
     {
       "matchManagers": ["mise"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "mise non-major"
+      "groupName": "mise"
+    },
+    {
+      "matchDepNames": ["hk"],
+      "groupName": "mise"
     },
     {
       "matchManagers": ["pep621"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "pep621 non-major"
+      "groupName": "pep621"
     }
   ],
   "schedule": ["before 8:00", "after 12:00"]
