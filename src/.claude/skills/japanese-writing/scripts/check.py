@@ -50,6 +50,7 @@ CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
 class Word(NamedTuple):
     lemmas: frozenset[str]
     example: str
+    followed_by: str | None = None
     skip_after: re.Pattern[str] | None = None
 
 
@@ -116,8 +117,17 @@ WORD_RULES: dict[str, WordRule] = {
         words=(
             Word(frozenset({"道具"}), "道具 -> ツール"),
             Word(frozenset({"仕事"}), "仕事 -> 処理"),
-            Word(frozenset({"部品"}), "部品 -> 要素"),
+            Word(
+                frozenset({"部品", "部品化"}),
+                "部品 -> 要素、部品化する -> コンポーネントに分ける",
+            ),
             Word(frozenset({"正本"}), "正本 -> 〜を正とする"),
+            Word(
+                frozenset({"組み立て"}),
+                "組み立て式のコンポーネント -> Compound Components、"
+                "組み立て式のAPI -> Composable API (Compositionで組み合わせるAPI)",
+                followed_by="式",
+            ),
             Word(frozenset({"配線"}), "配線する -> 接続する"),
             Word(
                 frozenset({"時計"}),
@@ -192,16 +202,19 @@ def comma_findings(masked: str) -> Iterator[int]:
 
 
 def word_findings(masked: str) -> Iterator[tuple[int, str, str]]:
-    previous = ""
-    for morpheme in TOKENIZER.tokenize(masked):
-        lemma = morpheme.dictionary_form()
+    morphemes = list(TOKENIZER.tokenize(masked))
+    surfaces = ["", *(m.surface() for m in morphemes)]
+    lemmas = [*(m.dictionary_form() for m in morphemes), ""]
+    for index, morpheme in enumerate(morphemes):
+        previous, lemma, following = surfaces[index], lemmas[index], lemmas[index + 1]
         for rule, word_rule in WORD_RULES.items():
             for word in word_rule.words:
-                if lemma in word.lemmas and not (
-                    word.skip_after and word.skip_after.fullmatch(previous)
+                if (
+                    lemma in word.lemmas
+                    and word.followed_by in {None, following}
+                    and not (word.skip_after and word.skip_after.fullmatch(previous))
                 ):
                     yield morpheme.begin(), rule, word.example
-        previous = morpheme.surface()
 
 
 def findings(text: str) -> list[tuple[int, int, str, str]]:
