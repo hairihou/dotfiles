@@ -9,7 +9,6 @@
 "brew-cask:claude" = { env = "work" }
 "brew-cask:firefox" = { env = "work" }
 "brew-cask:google-chrome" = { env = "work" }
-"brew-cask:google-chrome@canary" = { env = "work" }
 "brew-cask:microsoft-edge" = { env = "work" }
 "brew-cask:rancher" = { env = "work" }
 "brew-cask:zoom" = { env = "work" }
