@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Open a draft GitHub pull request for the branch with the description left for the author, or update the title of the one that already exists. Invoke this before running `gh pr create` or `gh pr edit`, and before any push that lands commits a PR does or will cover, whether the user asks or you propose it after finishing work. Not for leaving inline review comments on an existing PR.
+description: Open a GitHub pull request for the branch, ready for review unless the user asks for a draft, with the description left for the author, or update the title of the one that already exists. Invoke this before running `gh pr create` or `gh pr edit`, and before any push that lands commits a PR does or will cover, whether the user asks or you propose it after finishing work. Not for leaving inline review comments on an existing PR.
 argument-hint: '[base-branch]'
 allowed-tools: Bash
 ---
@@ -45,7 +45,7 @@ When `<branch>` is in a stack (`gh stack view --json` exits 0), only the top bra
 
 ## Body
 
-Never write the description, not even a draft. The author writes it before marking ready; an agent-written one hands the reviewer a restated diff instead of the author's context.
+Never write the description, not even a draft, unless the user asks for one. An unrequested one hands the reviewer a restated diff instead of the author's context.
 
 ```markdown
 closes #<number>
@@ -61,6 +61,7 @@ closes #<number>
 
 1. Push by name: `git push -u origin <branch>`. `gh pr create` only prompts for this (fails without a TTY) and `gh pr edit` never checks, so unpushed commits would be missing from the PR
 2. Open PR exists (`gh pr view <branch> --json body`) -> `gh pr edit <branch> --title ...`. Pass `--body` only to prepend an issue link the body lacks or to rewrite a lower stack layer's `closes` to `refs`, keeping the author's text unchanged
-3. Otherwise -> `gh pr create --draft --title ... --body ... --base <base> --head <branch> --assignee @me`. Always draft; the author marks ready for review
+3. Otherwise -> `gh pr create --title ... --body ... --base <base> --head <branch> --assignee @me`. Ready for review, stack layers included: marking ready is what starts review requests and CI, so a draft leaves the author a manual step
+   - `--draft`: only when the user asks for a draft
    - `<base>`: `$ARGUMENTS` when `git rev-parse --verify -q "$ARGUMENTS"` or `git rev-parse --verify -q "origin/$ARGUMENTS"` succeeds, else `Default branch`. Never an `origin/`-prefixed ref, since `--base` takes a branch name
    - `--head <branch>`: always explicit. Left out, `gh pr create` infers head from the session's working directory
