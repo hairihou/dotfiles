@@ -36,21 +36,13 @@ unset zcd
 LISTMAX=0
 
 autoload -U add-zsh-hook
-typeset prompt_path="" prompt_git=""
-_update_prompt() {
-  local p="${PWD/#$HOME/~}" i
-  local -a parts
-  if [[ "$p" == "/" ]]; then
-    prompt_path="/"
-  else
-    parts=("${(@s:/:)p}")
-    prompt_path=""
-    for ((i=1; i<${#parts[@]}; i++)); do
-      prompt_path+="${parts[i]:0:1}/"
-    done
-    prompt_path+="${parts[-1]}"
-  fi
+zmodload zsh/datetime
+zmodload -F zsh/stat b:zstat
+typeset prompt_path="" prompt_git="" prompt_git_tracking=""
+typeset prompt_fetch_fd="" prompt_fetch_pid=""
+_update_prompt_git() {
   local output header branch staged="" unstaged="" arrows="" line
+  prompt_git_tracking=""
   output=$(git status --porcelain -b 2>/dev/null) || { prompt_git=""; return }
   header="${output%%$'\n'*}"
   branch="${header#\#\# }"
@@ -65,9 +57,77 @@ _update_prompt() {
   done
   [[ "$header" == *"behind "* ]] && arrows+="%F{1}⇣%f"
   [[ "$header" == *"ahead "* ]] && arrows+="%F{6}⇡%f"
+  [[ "$header" == *"..."* ]] && prompt_git_tracking=1
   prompt_git="%F{5}${branch}%f${staged}${unstaged}${arrows:+ ${arrows}}"
 }
+_prompt_fetch_job() {
+  local -a paths mtime
+  local f fetch_head stamp last=0 ref remote remote_ref ssh_command
+  paths=("${(@f)$(git rev-parse --git-path FETCH_HEAD --git-path prompt-fetch 2>/dev/null)}")
+  (( ${#paths} == 2 )) || return
+  fetch_head=$paths[1] stamp=$paths[2]
+  for f in $fetch_head $stamp; do
+    zstat -A mtime +mtime -- $f 2>/dev/null && (( mtime[1] > last )) && last=$mtime[1]
+  done
+  (( EPOCHSECONDS - last < 300 )) && return
+  : >| $stamp
+  ref=$(git symbolic-ref -q HEAD) || return
+  IFS=$'\t' read -r remote remote_ref <<< "$(git for-each-ref --format='%(upstream:remotename)%09%(upstream:remoteref)' -- $ref)"
+  [[ -n $remote && $remote != . && -n $remote_ref ]] || return
+  ssh_command=${GIT_SSH_COMMAND:-$(git config core.sshCommand)}
+  [[ -n $ssh_command || -z $GIT_SSH ]] && export GIT_SSH_COMMAND="${ssh_command:-ssh} -o BatchMode=yes"
+  export GIT_TERMINAL_PROMPT=0 GPG_TTY=
+  git fetch --quiet --no-tags --no-prune --no-prune-tags --no-recurse-submodules --no-auto-maintenance --no-write-fetch-head \
+    -- $remote $remote_ref </dev/null &>/dev/null &
+  print -r -- "pid:$!"
+  wait $! && print fetched
+}
+_prompt_fetch_done() {
+  local line
+  if read -r -u $1 line && [[ $line == pid:* ]]; then
+    prompt_fetch_pid=${line#pid:}
+    return
+  fi
+  zle -F $prompt_fetch_fd
+  exec {prompt_fetch_fd}<&-
+  prompt_fetch_fd="" prompt_fetch_pid=""
+  if [[ $line == fetched ]]; then
+    _update_prompt_git
+    zle reset-prompt
+  fi
+}
+_prompt_fetch_start() {
+  [[ -n $prompt_git_tracking && -z $prompt_fetch_fd ]] || return
+  exec {prompt_fetch_fd}< <(_prompt_fetch_job)
+  zle -F $prompt_fetch_fd _prompt_fetch_done
+}
+_prompt_fetch_cancel() {
+  [[ -n $prompt_fetch_pid && $3 == *git*(fetch|pull|push)* ]] || return
+  local i
+  kill $prompt_fetch_pid 2>/dev/null
+  for i in {1..20}; do
+    kill -0 $prompt_fetch_pid 2>/dev/null || break
+    sleep 0.05
+  done
+}
+_update_prompt() {
+  local p="${PWD/#$HOME/~}" i
+  local -a parts
+  if [[ "$p" == "/" ]]; then
+    prompt_path="/"
+  else
+    parts=("${(@s:/:)p}")
+    prompt_path=""
+    for ((i=1; i<${#parts[@]}; i++)); do
+      prompt_path+="${parts[i]:0:1}/"
+    done
+    prompt_path+="${parts[-1]}"
+  fi
+  _update_prompt_git
+  _prompt_fetch_start
+}
 add-zsh-hook precmd _update_prompt
+add-zsh-hook preexec _prompt_fetch_cancel
 PROMPT='%F{12}${prompt_path}%f${prompt_git:+ ${prompt_git}} %F{8}❯%f '
 
 fzf-ghq() {
