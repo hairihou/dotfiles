@@ -18,8 +18,7 @@
       "Read(~/.config/gh/hosts.yml)",
       "Read(~/.ssh/**)",
       "Read(**/.env)",
-      "Read(**/.env.*)",
-      "Edit(**/node_modules/**)"
+      "Read(**/.env.*)"
     ]
   },
   "hooks": {
