@@ -44,6 +44,9 @@ TOKENIZER = Dictionary().tokenizer()
 PREDICATE = frozenset({"動詞", "形容詞", "助動詞"})
 PHRASE_BOUNDARY = frozenset("、。\uff08\uff09「」")
 HEADING = re.compile(r"^#{1,6}\s+")
+LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|```|~~~|\||>)")
+COLON_END = re.compile(r"[:\uff1a]\s*$")
 CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
 
 
@@ -52,6 +55,7 @@ class Word(NamedTuple):
     example: str
     followed_by: str | None = None
     skip_after: re.Pattern[str] | None = None
+    skip_preceded_by: re.Pattern[str] | None = None
 
 
 class WordRule(NamedTuple):
@@ -63,9 +67,20 @@ class WordRule(NamedTuple):
 HINTS = {
     "ending": "文末を「だ」「である」で結ばず、述語を動詞に言い換える"
     " (原因は設定だ -> 原因は設定にある、確認が必要だ -> 確認が要る)",
+    "superlative": "「最も〜の一つ」をやめ、比べた対象と結果を書くか削る"
+    " (Don't Overstateの表「最上級や比較、大げさな言い方」の型)",
     "wordy": "短い形に直す"
     " (利用することができる -> 利用できる、調査を実施した -> 調査した、"
-    "約20名くらい -> 約20名)",
+    "約20名くらい -> 約20名、問題があるということになる -> 問題がある、"
+    "違和感を感じる -> 違和感がある)",
+    "weight": "重みだけを示す「重要」を、判断の基準か、何が何にどう影響するかを書いた文に直す"
+    " (重要なのは、Xを守ることです -> 〜を選ぶ基準は、Xを守れるかです)。"
+    "書けなければ文ごと削る",
+    "intro": "リストやコードの前の、述語とコロンで終わる導入文を、"
+    "項目が何かを言う文にして句点で終えるか、導入文ごと削る。"
+    "「主な」のような範囲を限る語は、削らずに残す"
+    " (主な理由は以下の通りです： -> 遅い主な原因は次の処理です。、"
+    "実行します: -> 次のコマンドで起動する。)",
     "spacing": "スペースを詰める (APIで取得、3件)。"
     "既存の文書を直すときも詰める。既存の文書へ文を書き足すときに限り、"
     "その文書がスペースを空けて書いていれば、書き足す文もそれに合わせる",
@@ -82,8 +97,14 @@ HINTS = {
 }
 RULES = [
     ("ending", re.compile(rf"(である|(?<![まな])だ)(?={SENTENCE_END}|\s*$)")),
+    ("superlative", re.compile(r"最も[^。、]{1,15}?の(?:一つ|ひとつ|1つ)")),
     ("wordy", re.compile(r"(?<=[うくぐすつぬぶむる])ことができ|を実施[しすさ]")),
     ("wordy", re.compile(rf"約{NUMERAL}+\S{{0,4}}?(くらい|ぐらい|ほど|程度)")),
+    ("wordy", re.compile(r"ということにな|違和感を感じ")),
+    (
+        "weight",
+        re.compile(rf"重要なのは|が重要(?:である|です|だ)(?={SENTENCE_END}|\s*$)"),
+    ),
     (
         "spacing",
         re.compile(rf"(?<=[A-Za-z0-9]) (?=[{JA}])|(?<=[{JA}]) (?=[A-Za-z0-9])"),
@@ -143,11 +164,15 @@ WORD_RULES: dict[str, WordRule] = {
             Word(
                 frozenset({"届く", "届ける"}),
                 "読者に届く -> 読者に伝わる、通知が届く -> 通知が来る",
+                skip_preceded_by=re.compile(
+                    r"(?:数値|値|目標|水準|基準|[0-9０-９]+(?:\.[0-9]+)?[%％]?)に[はも]?$"
+                ),
             ),
             Word(frozenset({"効く"}), "設定が効く -> 設定が適用される"),
             Word(frozenset({"静か"}), "静かに失敗する -> 気づかないうちに失敗する"),
             Word(frozenset({"壊れる"}), "ビルドが壊れる -> ビルドが失敗する"),
             Word(frozenset({"黙る"}), "黙って上書きする -> 知らせずに上書きする"),
+            Word(frozenset({"まるで"}), "まるで止まったように遅い -> 応答に10秒かかる"),
         ),
     ),
 }
@@ -201,6 +226,27 @@ def comma_findings(masked: str) -> Iterator[int]:
             phrase.append(morpheme)
 
 
+def colon_findings(text: str) -> Iterator[tuple[int, int]]:
+    lines = text.splitlines()
+    for number, _, masked in lines_to_check(text):
+        colon = COLON_END.search(masked)
+        if HEADING.match(masked) or not colon:
+            continue
+        lead = LIST_MARKER.sub("", masked[: colon.start()]).strip()
+        following = next((line for line in lines[number:] if line.strip()), "")
+        if (
+            len(lead) <= 2
+            or not re.search(rf"[{JA}]$", lead)
+            or not BLOCK_START.match(following)
+        ):
+            continue
+        content = [
+            m for m in TOKENIZER.tokenize(lead) if m.part_of_speech()[0] != "補助記号"
+        ]
+        if content and content[-1].part_of_speech()[0] not in {"名詞", "接尾辞"}:
+            yield number, colon.start()
+
+
 def word_findings(masked: str) -> Iterator[tuple[int, str, str]]:
     morphemes = list(TOKENIZER.tokenize(masked))
     surfaces = ["", *(m.surface() for m in morphemes)]
@@ -213,6 +259,10 @@ def word_findings(masked: str) -> Iterator[tuple[int, str, str]]:
                     lemma in word.lemmas
                     and word.followed_by in {None, following}
                     and not (word.skip_after and word.skip_after.fullmatch(previous))
+                    and not (
+                        word.skip_preceded_by
+                        and word.skip_preceded_by.search(masked[: morpheme.begin()])
+                    )
                 ):
                     yield morpheme.begin(), rule, word.example
 
@@ -235,6 +285,7 @@ def findings(text: str) -> list[tuple[int, int, str, str]]:
             for m in KANJI.finditer(masked)
             if m.group() not in JOYO
         ]
+    found += [(number, col, "intro", "") for number, col in colon_findings(text)]
     return sorted(found)
 
 
