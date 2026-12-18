@@ -48,6 +48,10 @@ LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|```|~~~|\||>)")
 COLON_END = re.compile(r"[:\uff1a]\s*$")
 CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
+NOUN_PHRASE = frozenset({"名詞", "代名詞", "接頭辞", "接尾辞"})
+FORMAL_NOUNS = frozenset({"とき", "時", "分", "ため", "ほう", "方", "こと", "もの"})
+LIGHT_VERBS = frozenset({"する", "ある", "いる", "なる", "できる", "出来る"})
+SENTENCE_BREAK = re.compile(r"[。\uff01\uff1f|]")
 
 
 class Word(NamedTuple):
@@ -87,6 +91,11 @@ HINTS = {
     "bold-label": "太字とラベルを外し、ラベルの意味を説明の文に入れる"
     " (- **応答の遅さ**: ピーク時は3秒かかる -> ピーク時は応答に3秒かかる)",
     "dash": "文を分け、文どうしの関係を接続詞か語順で示す",
+    "genitive": "「の」が3回以上続く名詞句を、意味を変えずに言い換える"
+    " (画面の上部のボタンの色 -> 画面上部にあるボタンの色)。"
+    "言い換えに原文にない語が要るときは直さない",
+    "verb-repeat": "1文に3回以上出る同じ動詞を、文を分けるか重なった動詞を削って減らす"
+    " (変えるたびに、変えた値を変えた順に記録する -> 変えるたびに、値を変更順に記録する)",
     "heading": "見出しを名詞句にし、読点と章の番号を外す"
     " (テストのない処理と、〜が見つかった -> PRのCIで見つかったテストの抜け、"
     "01 -> 外す)",
@@ -226,6 +235,46 @@ def comma_findings(masked: str) -> Iterator[int]:
             phrase.append(morpheme)
 
 
+def genitive_findings(masked: str) -> Iterator[int]:
+    start: int | None = None
+    count = 0
+    previous = ""
+    for morpheme in TOKENIZER.tokenize(masked):
+        pos = morpheme.part_of_speech()
+        if pos[1] == "格助詞" and morpheme.surface() == "の":
+            if previous not in FORMAL_NOUNS:
+                count += 1
+                if count == 3 and start is not None:
+                    yield start
+        elif pos[0] in NOUN_PHRASE or pos == ("補助記号", "一般", "*", "*", "*", "*"):
+            if start is None:
+                start = morpheme.begin()
+        else:
+            start, count = None, 0
+        previous = morpheme.surface()
+
+
+def verb_repeat_findings(masked: str) -> Iterator[int]:
+    offset = 0
+    for sentence in SENTENCE_BREAK.split(masked):
+        first: dict[str, int] = {}
+        seen: dict[str, int] = {}
+        previous = ""
+        for morpheme in TOKENIZER.tokenize(sentence):
+            lemma = morpheme.dictionary_form()
+            if (
+                morpheme.part_of_speech()[0] == "動詞"
+                and lemma not in LIGHT_VERBS
+                and previous not in {"て", "で"}
+            ):
+                first.setdefault(lemma, offset + morpheme.begin())
+                seen[lemma] = seen.get(lemma, 0) + 1
+                if seen[lemma] == 3:
+                    yield first[lemma]
+            previous = morpheme.surface()
+        offset += len(sentence) + 1
+
+
 def colon_findings(text: str) -> Iterator[tuple[int, int]]:
     lines = text.splitlines()
     for number, _, masked in lines_to_check(text):
@@ -280,6 +329,10 @@ def findings(text: str) -> list[tuple[int, int, str, str]]:
         ]
         found += [(number, col, "heading", "") for col in heading_findings(masked)]
         found += [(number, col, "comma", "") for col in comma_findings(masked)]
+        found += [(number, col, "genitive", "") for col in genitive_findings(masked)]
+        found += [
+            (number, col, "verb-repeat", "") for col in verb_repeat_findings(masked)
+        ]
         found += [
             (number, m.start(), "non-joyo", "")
             for m in KANJI.finditer(masked)
