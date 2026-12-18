@@ -3,5 +3,3 @@ default_provider = "age"
 [providers.age]
 type = "age"
 recipients = ["age12xapq63nc64rn4fal8kt0ckc3r3f47whp320nw6kenn2pyz2jssq5vsya0"]
-
-[secrets]
