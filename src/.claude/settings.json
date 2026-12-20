@@ -88,7 +88,6 @@
   },
   "outputStyle": "Concise",
   "language": "japanese",
-  "advisorModel": "fable",
   "plansDirectory": ".claude/plans",
   "tui": "fullscreen",
   "voice": {
