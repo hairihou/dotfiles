@@ -168,17 +168,17 @@ def post_tool_use_context(context: str) -> str:
     )
 
 
-def lint_actions(jactionlint: str, target: Path) -> None:
+def lint_actions(arbitre: str, target: Path) -> None:
     git = ("git", "-C", str(target.parent))
     has_commit = run(*git, "rev-parse", "--verify", "-q", "HEAD").returncode == 0
     since = ("--changed-since", "HEAD") if has_commit else ()
-    result = run(jactionlint, *since, "--", str(target))
+    result = run(arbitre, *since, "--", str(target))
     output = "\n".join(s for s in (result.stdout.strip(), result.stderr.strip()) if s)
     match result.returncode:
         case 0 if output:
             print(
                 post_tool_use_context(
-                    "jactionlint output (advisory; report it in the final "
+                    "arbitre output (advisory; report it in the final "
                     f"reply):\n\n{output}"
                 )
             )
@@ -186,14 +186,14 @@ def lint_actions(jactionlint: str, target: Path) -> None:
             pass
         case 1:
             reason = (
-                "jactionlint found errors; fix them and report any warnings in "
+                "arbitre found errors; fix them and report any warnings in "
                 f"the final reply:\n\n{output}"
             )
             print(json.dumps({"decision": "block", "reason": reason}))
         case _:
             reason = (
-                "jactionlint could not lint this file; your edit is saved and "
-                f"needs no change. jactionlint output:\n\n{output}"
+                "arbitre could not lint this file; your edit is saved and "
+                f"needs no change. arbitre output:\n\n{output}"
             )
             print(json.dumps({"decision": "block", "reason": reason}))
 
@@ -225,9 +225,9 @@ def main() -> None:
     if target is None:
         return
     if is_actions_file(target):
-        jactionlint = shutil.which("jactionlint")
-        if jactionlint is not None:
-            lint_actions(jactionlint, target)
+        arbitre = shutil.which("arbitre")
+        if arbitre is not None:
+            lint_actions(arbitre, target)
         return
     ast_grep = shutil.which("ast-grep")
     if (
