@@ -12,8 +12,8 @@ Usage:
     check.py <file>...    check files
     check.py -            read the text from stdin
 
-Rows are `path:line:col: rule: excerpt`, followed by one fix line per rule
-that fired. Exits 1 when any row is printed.
+Rows are `line:col: rule: excerpt` under a `path:` line, followed by one fix
+line per rule that fired. Exits 1 when any row is printed.
 Fenced code blocks, inline code, and URLs are skipped.
 """
 
@@ -350,10 +350,13 @@ def findings(text: str) -> list[tuple[int, int, str, str]]:
 def check(path: str, text: str) -> dict[str, list[str]]:
     lines = text.splitlines()
     fired: dict[str, list[str]] = {}
-    for number, col, rule, example in findings(text):
+    rows = findings(text)
+    if rows:
+        print(f"{path}:")
+    for number, col, rule, example in rows:
         line = lines[number - 1]
         excerpt = line[max(col - 10, 0) : col + 10].strip()
-        print(f"{path}:{number}:{col + 1}: {rule}: {excerpt}")
+        print(f"{number}:{col + 1}: {rule}: {excerpt}")
         examples = fired.setdefault(rule, [])
         if example and example not in examples:
             examples.append(example)
