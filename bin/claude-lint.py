@@ -126,9 +126,7 @@ def format_matches(matches: list[Match]) -> str:
         line = m["range"]["start"]["line"] + 1
         note = f" {m['message']}" if m.get("message") else ""
         source = m["lines"].splitlines()[0].strip() if m["lines"] else ""
-        lines.append(
-            f"{m['severity']}[{m['ruleId']}] {m['file']}:{line}{note}\n  {source}"
-        )
+        lines.append(f"{m['severity']}[{m['ruleId']}] line {line}{note}\n  {source}")
     return "\n\n".join(lines)
 
 
@@ -245,17 +243,16 @@ def main() -> None:
 
     matches, raw = scan(ast_grep, target)
     if matches is None:
-        if raw:
-            print(
-                json.dumps(
-                    {
-                        "decision": "block",
-                        "reason": f"{notice}ast-grep could not scan this file, so it "
-                        "was not linted; your edit is saved and needs no change. "
-                        f"ast-grep output:\n\n{raw}",
-                    }
-                )
+        print(
+            json.dumps(
+                {
+                    "decision": "block",
+                    "reason": f"{notice}ast-grep could not scan this file, so it "
+                    "was not linted; your edit is saved and needs no change. "
+                    f"ast-grep output:\n\n{raw or '(none)'}",
+                }
             )
+        )
         return
     report(matches, ranges, notice)
 
