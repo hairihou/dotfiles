@@ -51,6 +51,8 @@ CHAPTER_NUMBER = re.compile(r"\d{2}(?:\s|$)")
 NOUN_PHRASE = frozenset({"名詞", "代名詞", "接頭辞", "接尾辞"})
 FORMAL_NOUNS = frozenset({"とき", "時", "分", "ため", "ほう", "方", "こと", "もの"})
 LIGHT_VERBS = frozenset({"する", "ある", "いる", "なる", "できる", "出来る"})
+MIN_REPEATS = 3
+MIN_INTRO_LENGTH = 3
 SENTENCE_BREAK = re.compile(r"[。\uff01\uff1f|]")
 
 
@@ -77,13 +79,14 @@ HINTS = {
     " (利用することができる -> 利用できる、調査を実施した -> 調査した、"
     "約20名くらい -> 約20名、問題があるということになる -> 問題がある、"
     "違和感を感じる -> 違和感がある)",
-    "weight": "重みだけを示す「重要」を、判断の基準か、何が何にどう影響するかを書いた文に直す"
+    "weight": "重みだけを示す「重要」を、判断の基準か、"
+    "何が何にどう影響するかを書いた文に直す"
     " (重要なのは、Xを守ることです -> 〜を選ぶ基準は、Xを守れるかです)。"
     "書けなければ文ごと削る",
     "intro": "リストやコードの前の、述語とコロンで終わる導入文を、"
     "項目が何かを言う文にして句点で終えるか、導入文ごと削る。"
     "「主な」のような範囲を限る語は、削らずに残す"
-    " (主な理由は以下の通りです： -> 遅い主な原因は次の処理です。、"
+    " (主な理由は以下の通りです\uff1a -> 遅い主な原因は次の処理です。、"
     "実行します: -> 次のコマンドで起動する。)",
     "spacing": "スペースを詰める (APIで取得、3件)。"
     "既存の文書を直すときも詰める。既存の文書へ文を書き足すときに限り、"
@@ -95,10 +98,12 @@ HINTS = {
     " (画面の上部のボタンの色 -> 画面上部にあるボタンの色)。"
     "言い換えに原文にない語が要るときは直さない",
     "verb-repeat": "1文に3回以上出る同じ動詞を、文を分けるか重なった動詞を削って減らす"
-    " (変えるたびに、変えた値を変えた順に記録する -> 変えるたびに、値を変更順に記録する)",
+    " (変えるたびに、変えた値を変えた順に記録する -> "
+    "変えるたびに、値を変更順に記録する)",
     "heading": "見出しを名詞句にし、読点と章の番号を外す"
     " (テストのない処理と、〜が見つかった -> PRのCIで見つかったテストの抜け、"
-    "01 -> 外す)",
+    "01 -> 外す)。"
+    "既存の文書の見出しは変えず、直す案を指摘する",
     "comma": "述語を含まない「〜を」「〜が」の直後の読点を消す"
     " (分岐を、どのテストも -> 分岐をどのテストも)",
     "abbrev": "略さずに書く (repo -> リポジトリ)",
@@ -174,7 +179,7 @@ WORD_RULES: dict[str, WordRule] = {
                 frozenset({"届く", "届ける"}),
                 "読者に届く -> 読者に伝わる、通知が届く -> 通知が来る",
                 skip_preceded_by=re.compile(
-                    r"(?:数値|値|目標|水準|基準|[0-9０-９]+(?:\.[0-9]+)?[%％]?)に[はも]?$"
+                    r"(?:数値|値|目標|水準|基準|[0-9\uff10-\uff19]+(?:\.[0-9]+)?[%\uff05]?)に[はも]?$"
                 ),
             ),
             Word(frozenset({"効く"}), "設定が効く -> 設定が適用される"),
@@ -244,7 +249,7 @@ def genitive_findings(masked: str) -> Iterator[int]:
         if pos[1] == "格助詞" and morpheme.surface() == "の":
             if previous not in FORMAL_NOUNS:
                 count += 1
-                if count == 3 and start is not None:
+                if count == MIN_REPEATS and start is not None:
                     yield start
         elif pos[0] in NOUN_PHRASE or pos == ("補助記号", "一般", "*", "*", "*", "*"):
             if start is None:
@@ -269,7 +274,7 @@ def verb_repeat_findings(masked: str) -> Iterator[int]:
             ):
                 first.setdefault(lemma, offset + morpheme.begin())
                 seen[lemma] = seen.get(lemma, 0) + 1
-                if seen[lemma] == 3:
+                if seen[lemma] == MIN_REPEATS:
                     yield first[lemma]
             previous = morpheme.surface()
         offset += len(sentence) + 1
@@ -284,7 +289,7 @@ def colon_findings(text: str) -> Iterator[tuple[int, int]]:
         lead = LIST_MARKER.sub("", masked[: colon.start()]).strip()
         following = next((line for line in lines[number:] if line.strip()), "")
         if (
-            len(lead) <= 2
+            len(lead) < MIN_INTRO_LENGTH
             or not re.search(rf"[{JA}]$", lead)
             or not BLOCK_START.match(following)
         ):
