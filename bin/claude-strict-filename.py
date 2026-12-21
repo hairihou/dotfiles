@@ -43,13 +43,13 @@ basename = Path(path).name
 if not basename:
     sys.exit(0)
 
+if Path(path).exists():
+    sys.exit(0)
+
 try:
     basename.encode("ascii")
 except UnicodeEncodeError:
     deny(f"non-ASCII filename blocked by policy: {basename!r}")
-
-if Path(path).exists():
-    sys.exit(0)
 
 stem = basename.lstrip(".").partition(".")[0]
 if re.fullmatch(r"[a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+", stem):
