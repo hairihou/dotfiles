@@ -26,12 +26,11 @@
 
 ## Code Style
 
-- Comments: only for hidden constraints (undocumented API quirk, required call ordering, external bug workaround), stating the constraint once, in the code's identifiers, directly above the code it constrains; design rationale goes in PR / commit / design doc, specified behavior in tests
-  - Also kept: license headers, doc comments on public API
-  - Unsure whether a comment qualifies: delete it
-  - Surprising behavior in own code: rename, extract, or type until the code shows it; never explain it in a comment. A comment leaves the surprise in place for every caller who does not read it
-  - Workaround: cite upstream evidence (URL, or observed behavior with version); fix or file own-code defects instead. An unverified constraint comment makes a defect look intentional
-  - Referenced issue / PR / doc: full URL, never a bare issue number
+- Comments: never write one. A comment explaining a workaround reads as its justification, so the workaround stays and the defect behind it goes unfixed
+  - Exempt: text a tool or license requires (shebang, tool directive, license header); doc comments on a published library's public API, describing what it does and never why it is written that way
+  - Surprising behavior in own code: rename, extract, or type until the code shows it
+  - Hidden constraint (undocumented API quirk, required call ordering, external bug workaround): encode it in an identifier, type, or test; upstream evidence goes in the commit message as a full URL, never a bare issue number
+  - Design rationale goes in PR / commit / design doc, specified behavior in tests
 - Lint / type-check findings: never suppress (disable comment, ignore entry) without user approval. A suppressed finding passes CI while the defect stays
 - Ordering (every sequence written: code, config files of any format, CLI arguments, documentation): semantic hierarchy (main rule -> exceptions -> details; in config and CLI arguments, related keys / flags grouped with the primary one before those that modify it) first; alphabetical only as tiebreaker among peers
   - Adding to an existing sequence: insert at the position this order assigns, never append to the end. An appended entry leaves the order broken for every later reader and edit
