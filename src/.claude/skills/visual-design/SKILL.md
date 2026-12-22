@@ -65,7 +65,7 @@ Spacing, text size, and corner radius each take their values from a scale: the d
 
 ## Japanese Text
 
-- Line height: Japanese characters fill their em box, so lines set at a spacing tuned for Latin text run together. With no design system setting it, use about 1.7 for body text and 1.4 to 1.5 for headings
+- Line height: Japanese characters fill their em box, so lines set at a spacing tuned for Latin text run together. With no design system setting it, keep body text at 1.5 or more, about 1.7 at 16px, and set headings tighter than body: 1.5 at 20 to 32px, 1.4 above that
 - Weight: some Japanese fonts ship only regular and bold, and a weight between them renders as one of the two. Carry a hierarchy level on a medium or semibold weight only when the font in use has it
 - Line breaks: shorten a heading or button label, or give it more width, before controlling where it breaks. `word-break: auto-phrase` can still split a compound word in a long title in a narrow column, so keep it only where the rendered result breaks better than without it
 - Length: a full-width character takes about twice the width of a half-width one, so fill a field to its character limit with full-width text when checking the rendered surface
