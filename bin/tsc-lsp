@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "$(tsc --version)" in
-  'Version 7.'*) exec tsc --lsp --stdio ;;
-  *) exec typescript-language-server --stdio ;;
-esac
+supports_lsp() {
+  local version major
+  [[ -x $1 ]] || return 1
+  version="$("$1" --version)" || return 1
+  major="${version#Version }"
+  major="${major%%.*}"
+  [[ $major =~ ^[0-9]+$ ]] && ((major >= 7))
+}
+
+project_tsc="$PWD/node_modules/.bin/tsc"
+if supports_lsp "$project_tsc"; then
+  exec "$project_tsc" --lsp --stdio
+fi
+exec tsc --lsp --stdio
