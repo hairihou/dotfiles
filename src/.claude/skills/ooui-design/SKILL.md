@@ -18,6 +18,7 @@ Work through these in order before writing UI code. Deciding layout or tasks fir
    - A name of the form "X's Y", such as assignee's permission, hides an object X: split it into X and Y
    - A word for a layout, such as list, table, or chart, names a view, not an object
    - A verb turned noun that names an act, such as a request to submit, is an action on the object it acts on: the document. One that names a record users keep and come back to, such as an expense claim, stays an object
+     - In Japanese the act and the record often share one word, such as 申請, 予約, or 見積, so the word alone does not decide it. Test whether users look it up again after the act: 予約 with a place in the queue that users check and cancel is an object, while 承認 that only changes the state of a 申請 is an action on it
    - A chain of one-to-one relations, or a hierarchy deeper than users describe their work, usually means one object was split in two: merge or flatten it
 2. Give each main object a collection view (list) and a single view (detail)
    - A collection too large to show in full is still a list: show search or filter results, not an empty search form

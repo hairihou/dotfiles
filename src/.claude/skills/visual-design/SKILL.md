@@ -27,7 +27,7 @@ Separate groups with the lightest means that works, in this order: space, then a
 - Space: the gap between groups is larger than every gap inside a group. Get this right before adding anything else
 - Line: only where adjacent groups hold different kinds of information and space alone leaves the boundary unclear
   - Not between items of the same kind, except table rows, where one neutral rule per row (not alternating row fills) keeps a row's cells together across columns. A list of records stacked as blocks is not a table, even when one value such as a total is right-aligned across records: space separates its records
-  - A dot or pipe between inline values (`Dec 5 · 6 items`) is a line drawn in text: put the values on separate lines or in separate columns first. A comma inside one phrase (`Delivered, $5.00 refunded`) is punctuation, not a separator
+  - A dot or pipe between inline values (`Dec 5 · 6 items`) is a line drawn in text: put the values on separate lines or in separate columns first. A comma inside one phrase (`Delivered, $5.00 refunded`) is punctuation, not a separator. So is a `・` joining parallel words in one Japanese phrase (`書名・著者名`), while a `・` between separate values (`佐藤 健・12月18日`) is a separator
 - Background fill: only where lines would pile up, or one region must stand apart from the rest of the surface. Never inside another filled or bordered region
 
 This order governs how groups are separated. A control's own surface (a button's or chip's fill, an input's border, a hover or selected state) shows that it can be operated and is judged under Emphasis, so a filled chip may sit inside a bordered box.
@@ -62,6 +62,13 @@ Spacing, text size, and corner radius each take their values from a scale: the d
 - Text size: a larger size only where Emphasis names what a reader would misread without it. Try the regular size in a lighter neutral for secondary text, or a heavier weight for a heading, before a new size. A one-line prompt above a single input does not take the page-title size. When a metric or a name inside the page lands on the page title's size, keep the scale and set it at regular weight so the title stays the heaviest text at that size. A dialog's title is a heading inside the page: it takes the heading size and weight, not the page title's, whichever element marks it up
 - Corner radius: where a rounded element sits inside a rounded container, the container's radius is the element's radius plus the padding between them, with the two radii and the padding picked so each is a step of its scale. With equal radii the gap between the two curves is wider at the corners than along the edges. When no steps fit because the padding is larger than the largest radius step (a button 24px inside a dialog), the two curves are too far apart to read as a pair, and the container takes its radius from the scale on its own
 - Token name: a token added to the system is named for its role (`button-hover`), not for a mood (`quiet`), so its next use can be checked against the name
+
+## Japanese Text
+
+- Line height: Japanese characters fill their em box, so lines set at a spacing tuned for Latin text run together. With no design system setting it, use about 1.7 for body text and 1.4 to 1.5 for headings
+- Weight: some Japanese fonts ship only regular and bold, and a weight between them renders as one of the two. Carry a hierarchy level on a medium or semibold weight only when the font in use has it
+- Line breaks: shorten a heading or button label, or give it more width, before controlling where it breaks. `word-break: auto-phrase` can still split a compound word in a long title in a narrow column, so keep it only where the rendered result breaks better than without it
+- Length: a full-width character takes about twice the width of a half-width one, so fill a field to its character limit with full-width text when checking the rendered surface
 
 ## Removing Text Is Not Removing Semantics
 
