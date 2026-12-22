@@ -169,6 +169,12 @@ WORD_RULES: dict[str, WordRule] = {
                 "DBの時計 -> DBの現在時刻 (now())、"
                 "手元の時計 -> テストを動かすマシンの現在時刻",
             ),
+            Word(frozenset({"知らせ"}), "エラーの知らせ -> エラーの通知"),
+            Word(
+                frozenset({"知る"}),
+                "変更を知らせる -> 変更を通知する",
+                followed_by="せる",
+            ),
         ),
     ),
     "metaphor": WordRule(
@@ -185,7 +191,7 @@ WORD_RULES: dict[str, WordRule] = {
             Word(frozenset({"効く"}), "設定が効く -> 設定が適用される"),
             Word(frozenset({"静か"}), "静かに失敗する -> 気づかないうちに失敗する"),
             Word(frozenset({"壊れる"}), "ビルドが壊れる -> ビルドが失敗する"),
-            Word(frozenset({"黙る"}), "黙って上書きする -> 知らせずに上書きする"),
+            Word(frozenset({"黙る"}), "黙って上書きする -> 確認せずに上書きする"),
             Word(frozenset({"まるで"}), "まるで止まったように遅い -> 応答に10秒かかる"),
         ),
     ),
