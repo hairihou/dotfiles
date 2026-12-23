@@ -27,7 +27,7 @@ Separate groups with the lightest means that works, in this order: space, then a
 - Space: the gap between groups is larger than every gap inside a group. Get this right before adding anything else
 - Line: only where adjacent groups hold different kinds of information and space alone leaves the boundary unclear
   - Not between items of the same kind, except table rows, where one neutral rule per row (not alternating row fills) keeps a row's cells together across columns. A list of records stacked as blocks is not a table, even when one value such as a total is right-aligned across records: space separates its records
-  - A dot or pipe between inline values (`Dec 5 · 6 items`) is a line drawn in text: put the values on separate lines or in separate columns first. A comma inside one phrase (`Delivered, $5.00 refunded`) is punctuation, not a separator. So is a `・` joining parallel words in one Japanese phrase (`書名・著者名`), while a `・` between separate values (`佐藤 健・12月18日`) is a separator
+  - A dot or pipe between inline values (`Dec 5 · 6 items`) is a line drawn in text: put the values on separate lines or in separate columns first. A comma inside one phrase (`Delivered, $5.00 refunded`) is punctuation, not a separator
 - Background fill: only where lines would pile up, or one region must stand apart from the rest of the surface. Never inside another filled or bordered region
 
 This order governs how groups are separated. A control's own surface (a button's or chip's fill, an input's border, a hover or selected state) shows that it can be operated and is judged under Emphasis, so a filled chip may sit inside a bordered box.
