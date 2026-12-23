@@ -89,13 +89,13 @@
   "language": "japanese",
   "plansDirectory": ".claude/plans",
   "tui": "fullscreen",
-  "theme": "auto",
-  "timeFormat": "24-hour",
-  "showMessageTimestamps": true,
-  "skipWorkflowUsageWarning": true,
   "voice": {
     "enabled": true
   },
+  "timeFormat": "24-hour",
+  "skipWorkflowUsageWarning": true,
+  "theme": "auto",
+  "showMessageTimestamps": true,
   "remoteControlAtStartup": false,
   "disableDeepLinkRegistration": "disable"
 }
