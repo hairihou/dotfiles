@@ -138,11 +138,15 @@ WORD_RULES: dict[str, WordRule] = {
                 "評価軸 -> 評価の基準",
                 skip_after=re.compile(r"[A-Za-z]"),
             ),
-            Word(frozenset({"面"}), "API面 -> API"),
+            Word(
+                frozenset({"面"}),
+                "API面 -> API",
+                skip_after=re.compile(r"規約"),
+            ),
             Word(
                 frozenset({"版"}),
                 "v2版 -> v2、macOS版 -> macOS向け",
-                skip_after=re.compile(r"修正|最新|.*語"),
+                skip_after=re.compile(r"修正|最新|正式|[αβ]|アルファ|ベータ|.*語"),
             ),
         ),
     ),
