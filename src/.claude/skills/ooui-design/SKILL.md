@@ -29,7 +29,11 @@ Work through these in order before writing UI code. Deciding layout or tasks fir
    - An object users only see as a name on other objects and never act on, such as the assignee of a task, needs no views: show the name, and reach its related items by filtering their collections
    - A dialog or drawer that shows a collection or a single object is that view, not a separate kind of screen
 3. Connect the views: the root offers the main objects' collections, not a menu of tasks. The root may open one of those collections already filtered for the user's role, such as the open tickets assigned to a support agent, while the other collections stay one step away
+   - When items wait on the user's role to act, such as requests to approve or interviews to schedule, that filter holds all of them in one list, longest waiting first. Each row names the action it waits for, shows what the user needs to decide on it, and offers the action or opens the item where the action is. Filters per status stay beside it. With only one filter per status, the user has to open each in turn to learn what to do next
+   - The navigation entry of that collection carries the number of items waiting on the user, and no number at zero, so waiting work is noticed from any screen
    - A collection leads to its items, and an item leads to its related objects, so parent-child relations between objects appear as paths between their views
+     - The whole row opens the item, and the row shows this before hover, such as by styling the item's name as a link. That name is a real link, so the keyboard and a new tab work too. Other links and actions in the row keep their own targets
+     - The open item, the filter, the tab, and the search are held in the URL, so reloading, going back, or sending the link brings up the same view
    - A collection opens single items, never another collection; narrow a collection by filtering it in place
    - A screen the requirements ask for by task or status, such as pending approvals, becomes a saved filter of the object's collection that keeps the requested name as its label, so the request survives without a second collection
    - When reaching a view takes many hops, merge views into one screen instead of nesting deeper
@@ -52,9 +56,11 @@ Answer each before finishing. A "no" calls for changing the structure, not the l
 - Is the first screen a collection of objects rather than a set of task buttons?
 - Does every main object have both a collection view and a single view, apart from the exceptions in step 2?
 - Can the user go from a list to an item, and from an item to its related objects?
+- Does reloading or sharing the URL bring back the same item, filter, and search?
 - Does every collection open single items rather than another collection?
 - Is every view reachable from the main navigation, through entries labeled with the screens they open?
 - Does every action appear after its target is selected?
+- Can a user whose role has items waiting on it see all of them in one list, and their number from any screen?
 - Can the user move to another object in the middle of any work?
 
 ## Reviewing Instead of Writing
