@@ -132,7 +132,7 @@ WORD_RULES: dict[str, WordRule] = {
         hint="英語の用語に当てた1字の名詞を、その分野の呼び名か数値に直す",
         row="英語の用語を漢字に直訳する",
         words=(
-            Word(frozenset({"床"}), "床 -> 3:1以上"),
+            Word(frozenset({"床"}), "床 (floor) -> 下限"),
             Word(
                 frozenset({"軸"}),
                 "評価軸 -> 評価の基準",
@@ -163,15 +163,13 @@ WORD_RULES: dict[str, WordRule] = {
             Word(frozenset({"正本"}), "正本 -> 〜を正とする"),
             Word(
                 frozenset({"組み立て"}),
-                "組み立て式のコンポーネント -> Compound Components、"
-                "組み立て式のAPI -> Composable API (Compositionで組み合わせるAPI)",
+                "組み立て式のAPI -> Composable API",
                 followed_by="式",
             ),
             Word(frozenset({"配線"}), "配線する -> 接続する"),
             Word(
                 frozenset({"時計"}),
-                "DBの時計 -> DBの現在時刻 (now())、"
-                "手元の時計 -> テストを動かすマシンの現在時刻",
+                "サーバーの時計 -> サーバーの現在時刻",
             ),
             Word(frozenset({"知らせ"}), "エラーの知らせ -> エラーの通知"),
         ),
@@ -187,11 +185,23 @@ WORD_RULES: dict[str, WordRule] = {
                     r"(?:数値|値|目標|水準|基準|[0-9\uff10-\uff19]+(?:\.[0-9]+)?[%\uff05]?)に[はも]?$"
                 ),
             ),
+            Word(
+                frozenset({"受ける"}),
+                "引数で値を受ける -> 引数で値を受け取る、"
+                "負の値を受けない -> 負の値は使えない",
+                skip_preceded_by=re.compile(
+                    r"(?:^|[^_A-Za-z0-9])(?:から|[をではもがに])$|[^をではもがにら]$"
+                ),
+            ),
+            Word(
+                frozenset({"拾う", "拾える"}),
+                "対象を拾う -> 対象を選ぶ、変更を拾えない -> 変更を検知できない",
+            ),
             Word(frozenset({"効く"}), "設定が効く -> 設定が適用される"),
             Word(frozenset({"静か"}), "静かに失敗する -> 気づかないうちに失敗する"),
             Word(frozenset({"壊れる"}), "ビルドが壊れる -> ビルドが失敗する"),
             Word(frozenset({"黙る"}), "黙って上書きする -> 知らせずに上書きする"),
-            Word(frozenset({"まるで"}), "まるで止まったように遅い -> 応答に10秒かかる"),
+            Word(frozenset({"まるで"}), "まるで止まったように遅い -> 遅い"),
         ),
     ),
 }
