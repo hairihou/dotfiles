@@ -41,8 +41,6 @@ fi
 run gh repo edit "$repo" "${edit_args[@]}"
 
 run gh api --silent -X PATCH "repos/$repo" \
-  -F allow_merge_commit=false \
-  -F allow_rebase_merge=false \
   -f squash_merge_commit_title=PR_TITLE \
   -f squash_merge_commit_message=BLANK
 
