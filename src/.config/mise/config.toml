@@ -69,7 +69,7 @@ tool_update.global_auto = true
 [tools]
 age = "1.4.0"
 antigravity-cli = "latest"
-arbitre = "3.2.0"
+arbitre = "3.3.0"
 ast-grep = "0.51.4"
 aube = "2.14.0"
 aws-cli = "2.44.11"
